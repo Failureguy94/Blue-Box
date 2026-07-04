@@ -1,0 +1,11 @@
+{
+  "name": "blue-box",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "echo 'Run the app-specific dev scripts from the workspace'"
+  }
+}
