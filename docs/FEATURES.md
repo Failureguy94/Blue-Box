@@ -1,0 +1,223 @@
+# Blue-Box Features
+
+## Feature Philosophy
+
+Blue-Box should reward users for studying, showing up, and staying reliable.
+
+Features that increase browsing, vanity, social comparison, or endless conversation should be excluded from the MVP.
+
+## MVP Features
+
+### 1. Authentication
+
+Priority: P0
+
+Users can create an account and return securely.
+
+Included:
+
+- Email signup
+- Email login
+- Password hashing
+- Session or token-based auth
+- Google auth as optional
+
+### 2. Anonymous Profile
+
+Priority: P0
+
+Users create a profile focused on discipline and goals.
+
+Included:
+
+- Anonymous code
+- Age
+- Gender
+- Timezone
+- Study goal
+- Study schedule
+- Daily study target
+- Bio
+
+Excluded:
+
+- Profile photos
+- Real names
+- Social handles
+- Phone numbers
+
+### 3. Matching
+
+Priority: P0
+
+Users are paired with one accountability partner.
+
+Included:
+
+- Opposite-gender matching
+- Schedule compatibility
+- Timezone compatibility
+- Goal similarity
+- Reliability consideration
+
+Excluded:
+
+- Swiping
+- Browsing
+- Manual partner selection
+- Same-gender matching in first MVP hypothesis
+
+### 4. Pact
+
+Priority: P0
+
+A pact represents the commitment between two matched users.
+
+Included:
+
+- Active pact screen
+- Pact start date
+- Partner anonymous profile
+- Daily accountability status
+- Pact history
+
+### 5. Study Sessions
+
+Priority: P0
+
+Users track focused study time.
+
+Included:
+
+- Start session
+- End session
+- Planned duration
+- Completed duration
+- Daily accumulated minutes
+
+### 6. Daily Check-In
+
+Priority: P0
+
+Users prove they showed up each day.
+
+Included:
+
+- Daily check-in status
+- Completed day
+- Missed day
+- Partner-visible progress state
+
+### 7. Reliability Score
+
+Priority: P0
+
+Users build reputation through consistency.
+
+Inputs may include:
+
+- Completed check-ins
+- Missed check-ins
+- Study session completion
+- Ghost events
+- Pact completion history
+
+The scoring model should be explainable and not feel arbitrary.
+
+### 8. Streaks
+
+Priority: P0
+
+Users see consistency over time.
+
+Included:
+
+- Current streak
+- Longest streak
+- Streak reset rules
+
+### 9. Limited Reactions
+
+Priority: P1
+
+Users can support partners without turning the product into chat.
+
+Included:
+
+- Predefined reactions
+- Completion encouragement
+- Session status reactions
+
+Excluded:
+
+- Free-form chat
+- Images
+- Links
+- Voice notes
+
+### 10. Identity Reveal
+
+Priority: P1
+
+Users may reveal identity only after trust is built.
+
+Included:
+
+- Reveal eligibility threshold
+- Private reveal consent
+- Mutual reveal
+- Anonymous continuation if either user declines
+
+Excluded:
+
+- Automatic reveal
+- One-sided reveal
+- Reveal pressure mechanics
+
+## Launch Phases
+
+### Phase 1: Foundation
+
+- Product documentation
+- Monorepo configuration
+- Web scaffold
+- API scaffold
+- Database schema draft
+
+### Phase 2: Core MVP
+
+- Authentication
+- Anonymous profile
+- Matching queue
+- Pact creation
+- Study sessions
+- Daily check-ins
+- Reliability and streaks
+
+### Phase 3: Trust Layer
+
+- Limited reactions
+- Pact events
+- Reveal eligibility
+- Mutual reveal consent
+- Basic reporting and blocking
+
+### Phase 4: Product Validation
+
+- Retention analytics
+- Reliability model tuning
+- Opposite-gender matching validation
+- Communication limits validation
+- Safety and moderation improvements
+
+## Explicitly Not MVP
+
+- Dating-style profiles
+- Profile photos
+- Social links
+- Open-ended chat
+- Public feeds
+- Likes
+- Follower systems
+- Leaderboards
+- Group communities
