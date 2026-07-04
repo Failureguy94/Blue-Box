@@ -34,3 +34,76 @@ Identity is optional and earned over time. It is revealed only when both partner
 - Frontend: React, Vite, TypeScript, Tailwind CSS, shadcn/ui, TanStack Query, React Router
 - Backend: NestJS, PostgreSQL, Prisma, Redis, Socket.IO
 - Deployment: Vercel, Railway or Fly.io, Neon PostgreSQL
+
+## Repository Structure
+
+```txt
+Blue-Box/
+├── apps/
+│   ├── api/
+│   │   ├── package.json
+│   │   └── src/
+│   └── web/
+│       ├── package.json
+│       └── src/
+├── packages/
+│   ├── config/
+│   │   ├── package.json
+│   │   └── typescript/
+│   ├── shared/
+│   │   ├── package.json
+│   │   └── src/
+│   └── ui/
+│       ├── package.json
+│       └── src/
+├── docs/
+├── .github/
+│   └── workflows/
+├── .husky/
+├── commitlint.config.cjs
+├── eslint.config.mjs
+├── lint-staged.config.cjs
+├── package.json
+├── pnpm-workspace.yaml
+├── tsconfig.base.json
+└── tsconfig.json
+```
+
+## Setup
+
+Blue-Box uses pnpm workspaces. React and NestJS are intentionally not scaffolded yet.
+
+```bash
+corepack enable
+corepack prepare pnpm@11.9.0 --activate
+pnpm install
+pnpm check
+```
+
+Requirements:
+
+- Node.js `>=22.13.0`
+- pnpm `>=11.9.0`
+
+## Root Scripts
+
+- `pnpm dev` — runs workspace development scripts when individual apps exist
+- `pnpm build` — runs workspace build scripts when packages/apps define them
+- `pnpm lint` — runs ESLint across the monorepo
+- `pnpm lint:fix` — fixes supported ESLint issues
+- `pnpm format` — formats files with Prettier
+- `pnpm format:check` — verifies Prettier formatting
+- `pnpm typecheck` — runs TypeScript checks without emitting files
+- `pnpm check` — runs linting, formatting checks, and type checks
+- `pnpm test` — runs workspace test scripts when configured
+
+## Architecture Decisions
+
+- **pnpm workspaces:** keeps apps and shared packages in one install graph with strict dependency boundaries.
+- **Root TypeScript config:** provides one strict baseline for all future apps and packages.
+- **Shared ESLint config:** uses flat ESLint config so the whole monorepo follows the same rules from day one.
+- **Shared Prettier config:** keeps formatting mechanical and consistent across docs, configs, and source.
+- **Husky and lint-staged:** run fast checks only on staged files before commits.
+- **Commitlint:** enforces Conventional Commits so release history stays machine-readable.
+- **CI workflow:** runs `pnpm check` on pushes and pull requests before code is merged.
+- **Placeholder workspaces:** reserve the final architecture without prematurely generating React or NestJS code.

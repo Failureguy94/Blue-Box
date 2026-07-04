@@ -2,7 +2,11 @@
   "name": "@blue-box/web",
   "version": "0.1.0",
   "private": true,
+  "description": "Blue-Box web workspace placeholder. React will be scaffolded later.",
+  "type": "module",
   "scripts": {
-    "start": "node src/index.js"
+    "dev": "echo 'Web scaffold not created yet'",
+    "build": "echo 'Web scaffold not created yet'",
+    "test": "echo 'Web tests not configured yet'"
   }
 }

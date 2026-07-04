@@ -2,7 +2,11 @@
   "name": "@blue-box/api",
   "version": "0.1.0",
   "private": true,
+  "description": "Blue-Box API workspace placeholder. NestJS will be scaffolded later.",
+  "type": "module",
   "scripts": {
-    "start": "node src/index.js"
+    "dev": "echo 'API scaffold not created yet'",
+    "build": "echo 'API scaffold not created yet'",
+    "test": "echo 'API tests not configured yet'"
   }
 }
