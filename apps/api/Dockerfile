@@ -1,0 +1,47 @@
+FROM node:20-alpine AS builder
+
+WORKDIR /app
+
+# Install pnpm
+RUN npm install -g pnpm@9.15.9
+
+# Copy root configurations (workspace setup)
+COPY package.json pnpm-workspace.yaml ./
+
+# Copy API package
+COPY apps/api/package.json ./apps/api/
+
+# Install dependencies
+RUN pnpm install --filter @blue-box/api
+
+# Copy API source code
+COPY apps/api/ ./apps/api/
+
+# Generate Prisma Client
+RUN cd apps/api && npx prisma generate
+
+# Build API
+RUN cd apps/api && pnpm run build
+
+# Production image
+FROM node:20-alpine
+
+WORKDIR /app
+
+RUN npm install -g pnpm@9.15.9
+
+# Copy only production dependencies and built files
+COPY --from=builder /app/package.json /app/pnpm-workspace.yaml ./
+COPY --from=builder /app/apps/api/package.json ./apps/api/
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/apps/api/node_modules ./apps/api/node_modules
+COPY --from=builder /app/apps/api/dist ./apps/api/dist
+COPY --from=builder /app/apps/api/prisma ./apps/api/prisma
+
+WORKDIR /app/apps/api
+
+# Expose port
+EXPOSE 3000
+
+# Start application
+CMD ["npm", "run", "start:prod"]
