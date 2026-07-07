@@ -2,7 +2,7 @@ import { Injectable, Logger, ForbiddenException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 
-interface SessionData {
+export interface SessionData {
   userId: string;
   deviceInfo: string;
   ipAddress: string;
@@ -116,7 +116,14 @@ export class SessionsService {
       `${USER_SESSIONS_PREFIX}${userId}`,
     );
 
-    const sessions = [];
+    const sessions: Array<{
+      sessionId: string;
+      deviceInfo: string;
+      ipAddress: string;
+      userId: string;
+      createdAt: string;
+      lastActiveAt: string;
+    }> = [];
 
     for (const sessionId of sessionIds) {
       const session = await this.getSession(sessionId);

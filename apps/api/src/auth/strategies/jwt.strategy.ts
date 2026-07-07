@@ -2,8 +2,8 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
-import { JwtPayload } from '../interfaces';
-import { PrismaService } from '../../prisma/prisma.service';
+import { JwtPayload } from '../interfaces/jwt-payload.interface.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
 
 /**
  * Validates access tokens on every authenticated request.
@@ -28,7 +28,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
    * The returned value is attached to request.user.
    */
   async validate(payload: JwtPayload) {
-    const user = await this.prisma.user.findUnique({
+    const user = await (this.prisma as any).user.findUnique({
       where: { id: payload.sub },
       select: {
         id: true,

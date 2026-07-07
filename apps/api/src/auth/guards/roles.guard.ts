@@ -1,15 +1,11 @@
 import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { Role } from '../../../generated/prisma';
-import { ROLES_KEY } from '../decorators';
+import { Role } from '../../../generated/prisma/enums.js';
+import { ROLES_KEY } from '../decorators/index.js';
 
 /**
  * RBAC guard — checks if the authenticated user has one of the required roles.
  * Must be used AFTER JwtAuthGuard so that request.user is populated.
- *
- * Usage:
- *   @Roles(Role.ADMIN)
- *   @UseGuards(RolesGuard)
  */
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -26,7 +22,9 @@ export class RolesGuard implements CanActivate {
       return true;
     }
 
-    const { user } = context.switchToHttp().getRequest();
+    const { user } = context
+      .switchToHttp()
+      .getRequest<{ user: { role: Role } }>();
     return requiredRoles.includes(user?.role);
   }
 }

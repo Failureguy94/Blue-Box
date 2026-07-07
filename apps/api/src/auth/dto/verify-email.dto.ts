@@ -4,10 +4,10 @@ import { ApiProperty } from '@nestjs/swagger';
 export class VerifyEmailDto {
   @ApiProperty({ example: 'user@example.com' })
   @IsEmail()
-  email: string;
+  email!: string;
 
   @ApiProperty({ example: '483291' })
   @IsString()
   @Length(6, 6)
-  otp: string;
+  otp!: string;
 }

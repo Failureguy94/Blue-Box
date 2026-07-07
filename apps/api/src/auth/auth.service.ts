@@ -10,14 +10,26 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { v4 as uuidv4 } from 'uuid';
 import { randomBytes, createHash, timingSafeEqual } from 'crypto';
-import { PrismaService } from '../prisma/prisma.service';
-import { RegisterDto, LoginDto, VerifyEmailDto, ResetPasswordDto } from './dto';
-import { JwtPayload, RefreshTokenPayload, TokenResponse } from './interfaces';
-import { SessionsService } from '../sessions/sessions.service';
+import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  RegisterDto,
+  LoginDto,
+  VerifyEmailDto,
+  ResetPasswordDto,
+} from './dto/index.js';
+import {
+  JwtPayload,
+  RefreshTokenPayload,
+  TokenResponse,
+} from './interfaces/index.js';
+import { SessionsService } from '../sessions/sessions.service.js';
 
 const BCRYPT_ROUNDS = 12;
 const OTP_EXPIRY_MINUTES = 10;
 const RESET_TOKEN_EXPIRY_HOURS = 1;
+
+// Helper type to access Prisma model delegates via casting
+type PrismaDelegate = any;
 
 @Injectable()
 export class AuthService {
@@ -30,10 +42,15 @@ export class AuthService {
     private readonly sessionsService: SessionsService,
   ) {}
 
+  /** Prisma accessor — casts to access model delegates */
+  private get db(): PrismaDelegate {
+    return this.prisma;
+  }
+
   // ─── Registration ───────────────────────────────────────
 
   async register(dto: RegisterDto): Promise<{ message: string }> {
-    const existing = await this.prisma.user.findUnique({
+    const existing = await this.db.user.findUnique({
       where: { email: dto.email },
     });
 
@@ -43,7 +60,7 @@ export class AuthService {
 
     const passwordHash = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
 
-    const user = await this.prisma.user.create({
+    const user = await this.db.user.create({
       data: {
         email: dto.email,
         passwordHash,
@@ -55,7 +72,7 @@ export class AuthService {
     const otp = this.generateOtp();
     const otpHash = this.hashToken(otp);
 
-    await this.prisma.emailVerification.create({
+    await this.db.emailVerification.create({
       data: {
         userId: user.id,
         otpHash,
@@ -75,8 +92,8 @@ export class AuthService {
     dto: VerifyEmailDto,
     deviceInfo: string,
     ipAddress: string,
-  ): Promise<TokenResponse> {
-    const user = await this.prisma.user.findUnique({
+  ): Promise<TokenResponse & { _refreshToken: string }> {
+    const user = await this.db.user.findUnique({
       where: { email: dto.email },
     });
 
@@ -84,7 +101,7 @@ export class AuthService {
       throw new BadRequestException('Invalid verification request');
     }
 
-    const verification = await this.prisma.emailVerification.findFirst({
+    const verification = await this.db.emailVerification.findFirst({
       where: {
         userId: user.id,
         expiresAt: { gt: new Date() },
@@ -105,12 +122,12 @@ export class AuthService {
     }
 
     // Activate user and clean up
-    await this.prisma.$transaction([
-      this.prisma.user.update({
+    await this.db.$transaction([
+      this.db.user.update({
         where: { id: user.id },
         data: { status: 'ACTIVE' },
       }),
-      this.prisma.emailVerification.deleteMany({
+      this.db.emailVerification.deleteMany({
         where: { userId: user.id },
       }),
     ]);
@@ -129,11 +146,11 @@ export class AuthService {
     dto: LoginDto,
     deviceInfo: string,
     ipAddress: string,
-  ): Promise<TokenResponse> {
+  ): Promise<TokenResponse & { _refreshToken: string }> {
     // Generic message prevents email enumeration
     const genericError = 'Invalid credentials';
 
-    const user = await this.prisma.user.findUnique({
+    const user = await this.db.user.findUnique({
       where: { email: dto.email },
     });
 
@@ -173,38 +190,38 @@ export class AuthService {
     },
     deviceInfo: string,
     ipAddress: string,
-  ): Promise<TokenResponse> {
-    let user = await this.prisma.user.findUnique({
+  ): Promise<TokenResponse & { _refreshToken: string }> {
+    let user = await this.db.user.findUnique({
       where: { googleId: googleUser.googleId },
     });
 
     if (!user) {
       // Check if email already exists (link accounts)
-      user = await this.prisma.user.findUnique({
+      user = await this.db.user.findUnique({
         where: { email: googleUser.email },
       });
 
       if (user) {
         // Link Google to existing account
-        user = await this.prisma.user.update({
+        user = await this.db.user.update({
           where: { id: user.id },
           data: {
             googleId: googleUser.googleId,
             avatarUrl: user.avatarUrl ?? googleUser.avatarUrl,
             authProviders: { push: 'GOOGLE' },
-            status: 'ACTIVE', // Auto-verify via Google
+            status: 'ACTIVE',
           },
         });
       } else {
         // Create new user
-        user = await this.prisma.user.create({
+        user = await this.db.user.create({
           data: {
             email: googleUser.email,
             displayName: googleUser.displayName,
             avatarUrl: googleUser.avatarUrl,
             googleId: googleUser.googleId,
             authProviders: ['GOOGLE'],
-            status: 'ACTIVE', // Google-verified email
+            status: 'ACTIVE',
           },
         });
       }
@@ -224,7 +241,7 @@ export class AuthService {
     refreshToken: string,
     deviceInfo: string,
     ipAddress: string,
-  ): Promise<TokenResponse> {
+  ): Promise<TokenResponse & { _refreshToken: string }> {
     let payload: RefreshTokenPayload;
 
     try {
@@ -249,7 +266,6 @@ export class AuthService {
     );
 
     if (!isValid) {
-      // Possible token theft — revoke entire family
       this.logger.warn(
         `Refresh token reuse detected for user ${payload.sub}, revoking all sessions`,
       );
@@ -260,7 +276,7 @@ export class AuthService {
     }
 
     // Rotate: issue new tokens, invalidate old refresh token
-    const user = await this.prisma.user.findUnique({
+    const user = await this.db.user.findUnique({
       where: { id: payload.sub },
       select: {
         id: true,
@@ -280,15 +296,14 @@ export class AuthService {
       user.role,
       deviceInfo,
       ipAddress,
-      payload.sessionId, // Reuse same sessionId
+      payload.sessionId,
     );
   }
 
   // ─── Password Reset ────────────────────────────────────
 
   async forgotPassword(email: string): Promise<{ message: string }> {
-    // Always return success to prevent email enumeration
-    const user = await this.prisma.user.findUnique({
+    const user = await this.db.user.findUnique({
       where: { email },
     });
 
@@ -296,7 +311,7 @@ export class AuthService {
       const token = randomBytes(32).toString('hex');
       const tokenHash = this.hashToken(token);
 
-      await this.prisma.passwordReset.create({
+      await this.db.passwordReset.create({
         data: {
           userId: user.id,
           tokenHash,
@@ -319,7 +334,7 @@ export class AuthService {
   async resetPassword(dto: ResetPasswordDto): Promise<{ message: string }> {
     const tokenHash = this.hashToken(dto.token);
 
-    const resetRecord = await this.prisma.passwordReset.findFirst({
+    const resetRecord = await this.db.passwordReset.findFirst({
       where: {
         tokenHash,
         expiresAt: { gt: new Date() },
@@ -332,12 +347,12 @@ export class AuthService {
 
     const newPasswordHash = await bcrypt.hash(dto.newPassword, BCRYPT_ROUNDS);
 
-    await this.prisma.$transaction([
-      this.prisma.user.update({
+    await this.db.$transaction([
+      this.db.user.update({
         where: { id: resetRecord.userId },
         data: { passwordHash: newPasswordHash },
       }),
-      this.prisma.passwordReset.deleteMany({
+      this.db.passwordReset.deleteMany({
         where: { userId: resetRecord.userId },
       }),
     ]);
@@ -362,7 +377,7 @@ export class AuthService {
     deviceInfo: string,
     ipAddress: string,
     existingSessionId?: string,
-  ): Promise<TokenResponse> {
+  ): Promise<TokenResponse & { _refreshToken: string }> {
     const sessionId = existingSessionId ?? uuidv4();
     const tokenFamily = uuidv4();
 
@@ -373,10 +388,16 @@ export class AuthService {
       sessionId,
     };
 
-    const accessToken = this.jwtService.sign(accessPayload, {
-      secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
-      expiresIn: this.configService.get<string>('JWT_ACCESS_EXPIRY', '15m'),
-    });
+    const accessToken = this.jwtService.sign(
+      accessPayload as unknown as Record<string, unknown>,
+      {
+        secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
+        expiresIn: this.configService.get<string>(
+          'JWT_ACCESS_EXPIRY',
+          '15m',
+        ) as any,
+      },
+    );
 
     const refreshPayload: RefreshTokenPayload = {
       sub: userId,
@@ -384,10 +405,16 @@ export class AuthService {
       tokenFamily,
     };
 
-    const refreshToken = this.jwtService.sign(refreshPayload, {
-      secret: this.configService.getOrThrow<string>('JWT_REFRESH_SECRET'),
-      expiresIn: this.configService.get<string>('JWT_REFRESH_EXPIRY', '7d'),
-    });
+    const refreshToken = this.jwtService.sign(
+      refreshPayload as unknown as Record<string, unknown>,
+      {
+        secret: this.configService.getOrThrow<string>('JWT_REFRESH_SECRET'),
+        expiresIn: this.configService.get<string>(
+          'JWT_REFRESH_EXPIRY',
+          '7d',
+        ) as any,
+      },
+    );
 
     // Store session in Redis
     await this.sessionsService.createSession({
@@ -399,7 +426,7 @@ export class AuthService {
       refreshToken,
     });
 
-    const user = await this.prisma.user.findUniqueOrThrow({
+    const user = await this.db.user.findUniqueOrThrow({
       where: { id: userId },
       select: {
         id: true,
@@ -412,14 +439,12 @@ export class AuthService {
 
     return {
       accessToken,
-      // refreshToken is set via HttpOnly cookie in the controller
       user,
       _refreshToken: refreshToken,
-    } as TokenResponse & { _refreshToken: string };
+    };
   }
 
   private generateOtp(): string {
-    // Cryptographically random 6-digit OTP
     const bytes = randomBytes(3);
     const num = parseInt(bytes.toString('hex'), 16) % 1000000;
     return num.toString().padStart(6, '0');

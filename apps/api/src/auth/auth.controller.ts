@@ -13,18 +13,18 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import { Request, Response } from 'express';
+import * as express from 'express';
 import { ConfigService } from '@nestjs/config';
-import { AuthService } from './auth.service';
-import { SessionsService } from '../sessions/sessions.service';
+import { AuthService } from './auth.service.js';
+import { SessionsService } from '../sessions/sessions.service.js';
 import {
   RegisterDto,
   LoginDto,
   VerifyEmailDto,
   ForgotPasswordDto,
   ResetPasswordDto,
-} from './dto';
-import { Public, CurrentUser } from './decorators';
+} from './dto/index.js';
+import { Public, CurrentUser } from './decorators/index.js';
 
 // Cookie configuration — extracted for consistency
 const REFRESH_COOKIE_NAME = 'bb_refresh_token';
@@ -54,8 +54,8 @@ export class AuthController {
   @ApiOperation({ summary: 'Verify email with OTP' })
   async verifyEmail(
     @Body() dto: VerifyEmailDto,
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
+    @Req() req: express.Request,
+    @Res({ passthrough: true }) res: express.Response,
   ) {
     const result = await this.authService.verifyEmail(
       dto,
@@ -63,7 +63,7 @@ export class AuthController {
       req.ip ?? 'unknown',
     );
 
-    this.setRefreshCookie(res, (result as any)._refreshToken);
+    this.setRefreshCookie(res, result._refreshToken);
     return { accessToken: result.accessToken, user: result.user };
   }
 
@@ -75,8 +75,8 @@ export class AuthController {
   @ApiOperation({ summary: 'Login with email and password' })
   async login(
     @Body() dto: LoginDto,
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
+    @Req() req: express.Request,
+    @Res({ passthrough: true }) res: express.Response,
   ) {
     const result = await this.authService.login(
       dto,
@@ -84,7 +84,7 @@ export class AuthController {
       req.ip ?? 'unknown',
     );
 
-    this.setRefreshCookie(res, (result as any)._refreshToken);
+    this.setRefreshCookie(res, result._refreshToken);
     return { accessToken: result.accessToken, user: result.user };
   }
 
@@ -102,14 +102,22 @@ export class AuthController {
   @Get('google/callback')
   @UseGuards(AuthGuard('google'))
   @ApiOperation({ summary: 'Google OAuth callback' })
-  async googleCallback(@Req() req: Request, @Res() res: Response) {
+  async googleCallback(
+    @Req() req: express.Request,
+    @Res() res: express.Response,
+  ) {
     const result = await this.authService.googleLogin(
-      req.user as any,
+      req.user as {
+        googleId: string;
+        email: string;
+        displayName: string;
+        avatarUrl: string | null;
+      },
       req.headers['user-agent'] ?? 'unknown',
       req.ip ?? 'unknown',
     );
 
-    this.setRefreshCookie(res, (result as any)._refreshToken);
+    this.setRefreshCookie(res, result._refreshToken);
 
     const frontendUrl = this.configService.get<string>(
       'FRONTEND_URL',
@@ -125,10 +133,11 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh access token using refresh cookie' })
   async refresh(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
+    @Req() req: express.Request,
+    @Res({ passthrough: true }) res: express.Response,
   ) {
-    const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
+    const cookies = (req as any).cookies as Record<string, string> | undefined;
+    const refreshToken = cookies?.[REFRESH_COOKIE_NAME];
 
     if (!refreshToken) {
       this.clearRefreshCookie(res);
@@ -141,7 +150,7 @@ export class AuthController {
       req.ip ?? 'unknown',
     );
 
-    this.setRefreshCookie(res, (result as any)._refreshToken);
+    this.setRefreshCookie(res, result._refreshToken);
     return { accessToken: result.accessToken, user: result.user };
   }
 
@@ -153,7 +162,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Logout current session' })
   async logout(
     @CurrentUser('sessionId') sessionId: string,
-    @Res({ passthrough: true }) res: Response,
+    @Res({ passthrough: true }) res: express.Response,
   ) {
     await this.authService.logout(sessionId);
     this.clearRefreshCookie(res);
@@ -217,13 +226,13 @@ export class AuthController {
   @Get('me')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get current user profile' })
-  getMe(@CurrentUser() user: any) {
+  getMe(@CurrentUser() user: Record<string, unknown>) {
     return user;
   }
 
   // ─── Cookie Helpers ─────────────────────────────────────
 
-  private setRefreshCookie(res: Response, refreshToken: string) {
+  private setRefreshCookie(res: express.Response, refreshToken: string) {
     res.cookie(REFRESH_COOKIE_NAME, refreshToken, {
       httpOnly: true,
       secure: this.configService.get<string>('NODE_ENV') === 'production',
@@ -233,7 +242,7 @@ export class AuthController {
     });
   }
 
-  private clearRefreshCookie(res: Response) {
+  private clearRefreshCookie(res: express.Response) {
     res.clearCookie(REFRESH_COOKIE_NAME, {
       httpOnly: true,
       secure: this.configService.get<string>('NODE_ENV') === 'production',
