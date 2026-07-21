@@ -30,6 +30,81 @@ enum AuthProvider {
   GOOGLE
 }
 
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum PactStatus {
+  ACTIVE
+  AT_RISK
+  ENDED
+  REVEALED
+}
+
+enum PactEndReason {
+  USER_LEFT
+  GHOSTED
+  MUTUAL
+  MODERATION
+}
+
+enum CheckInStatus {
+  PENDING
+  COMPLETED
+  MISSED
+}
+
+enum StudySessionStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum MatchQueueStatus {
+  WAITING
+  MATCHED
+  EXPIRED
+  CANCELLED
+}
+
+enum PactEventType {
+  PACT_CREATED
+  SESSION_STARTED
+  SESSION_COMPLETED
+  CHECK_IN_COMPLETED
+  CHECK_IN_MISSED
+  REACTION_SENT
+  REVEAL_REQUESTED
+  REVEAL_COMPLETED
+  PACT_AT_RISK
+  PACT_ENDED
+}
+
+enum ReactionType {
+  NICE_WORK
+  KEEP_GOING
+  I_STUDIED_TODAY
+  SEE_YOU_TOMORROW
+  YOU_GOT_THIS
+  PROUD_OF_YOU
+}
+
+enum ReportReason {
+  HARASSMENT
+  IDENTITY_PRESSURE
+  SPAM
+  INAPPROPRIATE_BIO
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  REVIEWED
+  ACTIONED
+  DISMISSED
+}
+
 // ─── Auth Models ────────────────────────────────────────
 
 model User {
@@ -47,6 +122,20 @@ model User {
 
   emailVerifications EmailVerification[]
   passwordResets     PasswordReset[]
+
+  anonymousProfile  AnonymousProfile?
+  stats             AccountabilityStats?
+  matchQueueEntries MatchQueueEntry[]
+  pactsAsA          Pact[]              @relation("PactUserA")
+  pactsAsB          Pact[]              @relation("PactUserB")
+  studySessions     StudySession[]
+  checkIns          DailyCheckIn[]
+  pactEvents        PactEvent[]
+  sentReactions     Reaction[]          @relation("ReactionSender")
+  receivedReactions Reaction[]          @relation("ReactionReceiver")
+  revealConsents    RevealConsent[]
+  reportsFiled      Report[]            @relation("ReportReporter")
+  reportsReceived   Report[]            @relation("ReportReported")
 
   @@map("users")
 }
@@ -73,4 +162,190 @@ model PasswordReset {
 
   @@index([userId])
   @@map("password_resets")
+}
+
+// ─── Profile & Stats ────────────────────────────────────
+
+model AnonymousProfile {
+  id                      String   @id @default(cuid())
+  userId                  String   @unique
+  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  anonymousCode           String   @unique
+  age                     Int
+  gender                  Gender
+  timezone                String
+  studyGoal               String
+  // Daily study window, minutes from midnight local time
+  scheduleStartMinutes    Int
+  scheduleEndMinutes      Int
+  dailyStudyTargetMinutes Int
+  bio                     String   @default("")
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  @@map("anonymous_profiles")
+}
+
+model AccountabilityStats {
+  id                  String   @id @default(cuid())
+  userId              String   @unique
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  currentStreak       Int      @default(0)
+  longestStreak       Int      @default(0)
+  reliabilityScore    Float    @default(100)
+  ghostRate           Float    @default(0)
+  averageStudyMinutes Float    @default(0)
+  totalStudyMinutes   Int      @default(0)
+  completedCheckIns   Int      @default(0)
+  missedCheckIns      Int      @default(0)
+  updatedAt           DateTime @updatedAt
+
+  @@map("accountability_stats")
+}
+
+// ─── Matching ───────────────────────────────────────────
+
+model MatchQueueEntry {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status    MatchQueueStatus @default(WAITING)
+  createdAt DateTime         @default(now())
+  expiresAt DateTime
+
+  @@index([status])
+  @@index([userId])
+  @@map("match_queue_entries")
+}
+
+// ─── Pact ───────────────────────────────────────────────
+
+model Pact {
+  id               String         @id @default(cuid())
+  userAId          String
+  userA            User           @relation("PactUserA", fields: [userAId], references: [id], onDelete: Cascade)
+  userBId          String
+  userB            User           @relation("PactUserB", fields: [userBId], references: [id], onDelete: Cascade)
+  status           PactStatus     @default(ACTIVE)
+  startedAt        DateTime       @default(now())
+  endedAt          DateTime?
+  endReason        PactEndReason?
+  revealEligibleAt DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  studySessions  StudySession[]
+  checkIns       DailyCheckIn[]
+  events         PactEvent[]
+  reactions      Reaction[]
+  revealConsents RevealConsent[]
+  reports        Report[]
+
+  @@index([userAId, status])
+  @@index([userBId, status])
+  @@map("pacts")
+}
+
+// ─── Study Tracking ─────────────────────────────────────
+
+model StudySession {
+  id               String             @id @default(cuid())
+  userId           String
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pactId           String?
+  pact             Pact?              @relation(fields: [pactId], references: [id], onDelete: SetNull)
+  startedAt        DateTime           @default(now())
+  endedAt          DateTime?
+  plannedMinutes   Int
+  completedMinutes Int                @default(0)
+  status           StudySessionStatus @default(ACTIVE)
+  createdAt        DateTime           @default(now())
+
+  @@index([userId, status])
+  @@index([pactId])
+  @@map("study_sessions")
+}
+
+model DailyCheckIn {
+  id           String        @id @default(cuid())
+  userId       String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pactId       String?
+  pact         Pact?         @relation(fields: [pactId], references: [id], onDelete: SetNull)
+  // Local calendar date for the user, stored as YYYY-MM-DD
+  date         String
+  status       CheckInStatus @default(PENDING)
+  studyMinutes Int           @default(0)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@unique([userId, date])
+  @@index([pactId, date])
+  @@map("daily_check_ins")
+}
+
+// ─── Pact Activity ──────────────────────────────────────
+
+model PactEvent {
+  id          String        @id @default(cuid())
+  pactId      String
+  pact        Pact          @relation(fields: [pactId], references: [id], onDelete: Cascade)
+  actorUserId String?
+  actor       User?         @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  type        PactEventType
+  metadata    Json?
+  createdAt   DateTime      @default(now())
+
+  @@index([pactId, createdAt])
+  @@map("pact_events")
+}
+
+model Reaction {
+  id             String       @id @default(cuid())
+  pactId         String
+  pact           Pact         @relation(fields: [pactId], references: [id], onDelete: Cascade)
+  senderUserId   String
+  sender         User         @relation("ReactionSender", fields: [senderUserId], references: [id], onDelete: Cascade)
+  receiverUserId String
+  receiver       User         @relation("ReactionReceiver", fields: [receiverUserId], references: [id], onDelete: Cascade)
+  type           ReactionType
+  createdAt      DateTime     @default(now())
+
+  @@index([pactId, createdAt])
+  @@index([receiverUserId])
+  @@map("reactions")
+}
+
+model RevealConsent {
+  id        String   @id @default(cuid())
+  pactId    String
+  pact      Pact     @relation(fields: [pactId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  consent   Boolean
+  decidedAt DateTime @default(now())
+
+  @@unique([pactId, userId])
+  @@map("reveal_consents")
+}
+
+// ─── Moderation ─────────────────────────────────────────
+
+model Report {
+  id             String       @id @default(cuid())
+  pactId         String?
+  pact           Pact?        @relation(fields: [pactId], references: [id], onDelete: SetNull)
+  reporterUserId String
+  reporter       User         @relation("ReportReporter", fields: [reporterUserId], references: [id], onDelete: Cascade)
+  reportedUserId String
+  reported       User         @relation("ReportReported", fields: [reportedUserId], references: [id], onDelete: Cascade)
+  reason         ReportReason
+  details        String       @default("")
+  status         ReportStatus @default(OPEN)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([status])
+  @@index([reportedUserId])
+  @@map("reports")
 }
