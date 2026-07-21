@@ -1,0 +1,301 @@
+import {
+  Injectable,
+  Logger,
+  ConflictException,
+  BadRequestException,
+} from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { NotificationsService } from '../websocket/notifications.service.js';
+import { timezoneOffsetMinutes } from '../common/utils/date.util.js';
+
+type PrismaDelegate = any;
+
+/** Queue entries expire after 7 days of waiting. */
+const QUEUE_TTL_DAYS = 7;
+/** Days of consistent check-ins before identity reveal unlocks. */
+const REVEAL_ELIGIBLE_DAYS = 30;
+/** Minimum compatibility score (0–100) required to form a pact. */
+const MIN_MATCH_SCORE = 40;
+
+interface Candidate {
+  entryId: string;
+  userId: string;
+  profile: any;
+  reliabilityScore: number;
+}
+
+/**
+ * Matching model (MVP hypothesis — see PRD §6):
+ *   Hard filter : opposite gender, no active pact
+ *   Scored      : timezone proximity   (30%)
+ *                 schedule overlap     (30%)
+ *                 goal similarity      (20%)
+ *                 reliability closeness(20%)
+ */
+@Injectable()
+export class MatchingService {
+  private readonly logger = new Logger(MatchingService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+  ) {}
+
+  private get db(): PrismaDelegate {
+    return this.prisma;
+  }
+
+  // ─── Queue ──────────────────────────────────────────────
+
+  async joinQueue(userId: string) {
+    const profile = await this.db.anonymousProfile.findUnique({
+      where: { userId },
+    });
+    if (!profile) {
+      throw new BadRequestException('Complete onboarding before matching');
+    }
+
+    const activePact = await this.findActivePact(userId);
+    if (activePact) {
+      throw new ConflictException('You already have an active pact');
+    }
+
+    const existingEntry = await this.db.matchQueueEntry.findFirst({
+      where: { userId, status: 'WAITING' },
+    });
+    if (existingEntry) {
+      // Idempotent — try matching again instead of erroring
+      const pact = await this.tryMatch(userId, existingEntry.id);
+      return pact
+        ? { status: 'MATCHED', pact }
+        : { status: 'WAITING', entry: existingEntry };
+    }
+
+    const entry = await this.db.matchQueueEntry.create({
+      data: {
+        userId,
+        expiresAt: new Date(Date.now() + QUEUE_TTL_DAYS * 86_400_000),
+      },
+    });
+
+    const pact = await this.tryMatch(userId, entry.id);
+    return pact ? { status: 'MATCHED', pact } : { status: 'WAITING', entry };
+  }
+
+  async leaveQueue(userId: string) {
+    await this.db.matchQueueEntry.updateMany({
+      where: { userId, status: 'WAITING' },
+      data: { status: 'CANCELLED' },
+    });
+    return { message: 'Left the matching queue' };
+  }
+
+  async getQueueStatus(userId: string) {
+    const activePact = await this.findActivePact(userId);
+    if (activePact) {
+      return { status: 'MATCHED', pactId: activePact.id };
+    }
+
+    const entry = await this.db.matchQueueEntry.findFirst({
+      where: { userId, status: 'WAITING' },
+    });
+
+    if (!entry) return { status: 'IDLE' };
+
+    if (new Date(entry.expiresAt) < new Date()) {
+      await this.db.matchQueueEntry.update({
+        where: { id: entry.id },
+        data: { status: 'EXPIRED' },
+      });
+      return { status: 'IDLE' };
+    }
+
+    // Poll-driven matching: each status check attempts a match
+    const pact = await this.tryMatch(userId, entry.id);
+    if (pact) return { status: 'MATCHED', pactId: pact.id };
+
+    return { status: 'WAITING', since: entry.createdAt };
+  }
+
+  // ─── Matcher ────────────────────────────────────────────
+
+  /**
+   * Attempts to find the best compatible waiting partner.
+   * Returns the created pact, or null when no one clears MIN_MATCH_SCORE.
+   */
+  private async tryMatch(userId: string, entryId: string) {
+    const me = await this.loadCandidate(userId, entryId);
+    if (!me) return null;
+
+    const waiting = await this.db.matchQueueEntry.findMany({
+      where: {
+        status: 'WAITING',
+        userId: { not: userId },
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    let best: { candidate: Candidate; score: number } | null = null;
+
+    for (const entry of waiting) {
+      const candidate = await this.loadCandidate(entry.userId, entry.id);
+      if (!candidate) continue;
+
+      // Hard filter: opposite gender (MVP hypothesis)
+      if (candidate.profile.gender === me.profile.gender) continue;
+
+      // Hard filter: candidate must not already be in a pact
+      if (await this.findActivePact(candidate.userId)) continue;
+
+      const score = this.compatibilityScore(me, candidate);
+      if (score >= MIN_MATCH_SCORE && (!best || score > best.score)) {
+        best = { candidate, score };
+      }
+    }
+
+    if (!best) return null;
+
+    return this.createPact(me, best.candidate, best.score);
+  }
+
+  private compatibilityScore(a: Candidate, b: Candidate): number {
+    // Timezone proximity: 0 offset → 1.0, 12h apart → 0.0
+    const offsetDiff = Math.abs(
+      timezoneOffsetMinutes(a.profile.timezone) -
+        timezoneOffsetMinutes(b.profile.timezone),
+    );
+    const timezoneScore = Math.max(0, 1 - offsetDiff / 720);
+
+    // Schedule overlap relative to the shorter window
+    const overlapStart = Math.max(
+      a.profile.scheduleStartMinutes,
+      b.profile.scheduleStartMinutes,
+    );
+    const overlapEnd = Math.min(
+      a.profile.scheduleEndMinutes,
+      b.profile.scheduleEndMinutes,
+    );
+    const overlap = Math.max(0, overlapEnd - overlapStart);
+    const shorterWindow = Math.min(
+      a.profile.scheduleEndMinutes - a.profile.scheduleStartMinutes,
+      b.profile.scheduleEndMinutes - b.profile.scheduleStartMinutes,
+    );
+    const scheduleScore = shorterWindow > 0 ? overlap / shorterWindow : 0;
+
+    // Goal similarity: token overlap of the goal strings
+    const goalScore = this.goalSimilarity(
+      a.profile.studyGoal,
+      b.profile.studyGoal,
+    );
+
+    // Reliability closeness: 0 gap → 1.0, 100 gap → 0.0
+    const reliabilityScore =
+      1 - Math.abs(a.reliabilityScore - b.reliabilityScore) / 100;
+
+    const score =
+      timezoneScore * 30 +
+      scheduleScore * 30 +
+      goalScore * 20 +
+      reliabilityScore * 20;
+
+    return Math.round(score * 10) / 10;
+  }
+
+  private goalSimilarity(goalA: string, goalB: string): number {
+    const tokenize = (s: string) =>
+      new Set(
+        s
+          .toLowerCase()
+          .split(/[^a-z0-9]+/)
+          .filter((t) => t.length > 1),
+      );
+    const setA = tokenize(goalA);
+    const setB = tokenize(goalB);
+    if (setA.size === 0 || setB.size === 0) return 0;
+
+    let common = 0;
+    for (const token of setA) if (setB.has(token)) common++;
+    const union = setA.size + setB.size - common;
+    return union === 0 ? 0 : common / union; // Jaccard
+  }
+
+  // ─── Pact Creation ──────────────────────────────────────
+
+  private async createPact(a: Candidate, b: Candidate, score: number) {
+    const revealEligibleAt = new Date(
+      Date.now() + REVEAL_ELIGIBLE_DAYS * 86_400_000,
+    );
+
+    const [pact] = await this.db.$transaction([
+      this.db.pact.create({
+        data: {
+          userAId: a.userId,
+          userBId: b.userId,
+          revealEligibleAt,
+        },
+      }),
+      this.db.matchQueueEntry.update({
+        where: { id: a.entryId },
+        data: { status: 'MATCHED' },
+      }),
+      this.db.matchQueueEntry.update({
+        where: { id: b.entryId },
+        data: { status: 'MATCHED' },
+      }),
+    ]);
+
+    await this.db.pactEvent.create({
+      data: {
+        pactId: pact.id,
+        type: 'PACT_CREATED',
+        metadata: { matchScore: score },
+      },
+    });
+
+    this.logger.log(
+      `Pact ${pact.id} created (score ${score}) between ${a.userId} and ${b.userId}`,
+    );
+
+    this.notifications.notifyUser(a.userId, 'pact:created', {
+      pactId: pact.id,
+    });
+    this.notifications.notifyUser(b.userId, 'pact:created', {
+      pactId: pact.id,
+    });
+
+    return pact;
+  }
+
+  // ─── Helpers ────────────────────────────────────────────
+
+  private async loadCandidate(
+    userId: string,
+    entryId: string,
+  ): Promise<Candidate | null> {
+    const profile = await this.db.anonymousProfile.findUnique({
+      where: { userId },
+    });
+    if (!profile) return null;
+
+    const stats = await this.db.accountabilityStats.findUnique({
+      where: { userId },
+    });
+
+    return {
+      entryId,
+      userId,
+      profile,
+      reliabilityScore: stats?.reliabilityScore ?? 100,
+    };
+  }
+
+  private findActivePact(userId: string) {
+    return this.db.pact.findFirst({
+      where: {
+        status: { in: ['ACTIVE', 'AT_RISK', 'REVEALED'] },
+        OR: [{ userAId: userId }, { userBId: userId }],
+      },
+    });
+  }
+}
