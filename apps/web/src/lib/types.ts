@@ -1,0 +1,138 @@
+// ─── Shared frontend types (mirror API responses) ────────
+
+export type Gender = 'MALE' | 'FEMALE';
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  displayName: string;
+  avatarUrl: string | null;
+  role: string;
+}
+
+export interface Profile {
+  id: string;
+  userId: string;
+  anonymousCode: string;
+  age: number;
+  gender: Gender;
+  timezone: string;
+  studyGoal: string;
+  scheduleStartMinutes: number;
+  scheduleEndMinutes: number;
+  dailyStudyTargetMinutes: number;
+  bio: string;
+}
+
+export interface Stats {
+  currentStreak: number;
+  longestStreak: number;
+  reliabilityScore: number;
+  ghostRate: number;
+  averageStudyMinutes: number;
+  totalStudyMinutes: number;
+  completedCheckIns: number;
+  missedCheckIns: number;
+}
+
+export type CheckInStatus = 'PENDING' | 'COMPLETED' | 'MISSED';
+export type PactStatus = 'ACTIVE' | 'AT_RISK' | 'ENDED' | 'REVEALED';
+
+export interface TodayCheckIn {
+  date: string;
+  status: CheckInStatus;
+  studyMinutes: number;
+  dailyTargetMinutes: number;
+}
+
+export interface CheckInRecord {
+  id: string;
+  date: string;
+  status: CheckInStatus;
+  studyMinutes: number;
+}
+
+export interface StudySession {
+  id: string;
+  startedAt: string;
+  endedAt: string | null;
+  plannedMinutes: number;
+  completedMinutes: number;
+  status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+}
+
+export interface PartnerView {
+  anonymousCode: string;
+  age: number;
+  timezone: string;
+  studyGoal: string;
+  scheduleStartMinutes: number;
+  scheduleEndMinutes: number;
+  dailyStudyTargetMinutes: number;
+  bio: string;
+  currentStreak: number;
+  longestStreak: number;
+  reliabilityScore: number;
+  averageStudyMinutes: number;
+  todayStatus: CheckInStatus;
+  todayStudyMinutes: number;
+  activeSession: { startedAt: string; plannedMinutes: number } | null;
+  displayName?: string;
+  avatarUrl?: string | null;
+}
+
+export interface ActivePact {
+  id: string;
+  status: PactStatus;
+  startedAt: string;
+  revealEligibleAt: string | null;
+  revealEligible: boolean;
+  myRevealConsent: boolean | null;
+  partner: PartnerView;
+}
+
+export interface PactHistoryItem {
+  id: string;
+  startedAt: string;
+  endedAt: string;
+  endReason: string;
+  partnerAnonymousCode: string;
+  partnerStudyGoal: string;
+}
+
+export type ReactionType =
+  | 'NICE_WORK'
+  | 'KEEP_GOING'
+  | 'I_STUDIED_TODAY'
+  | 'SEE_YOU_TOMORROW'
+  | 'YOU_GOT_THIS'
+  | 'PROUD_OF_YOU';
+
+export interface Reaction {
+  id: string;
+  type: ReactionType;
+  createdAt: string;
+  senderUserId: string;
+}
+
+export interface PactEvent {
+  id: string;
+  type: string;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+  actorUserId: string | null;
+}
+
+export type QueueStatus =
+  | { status: 'IDLE' }
+  | { status: 'WAITING'; since?: string }
+  | { status: 'MATCHED'; pactId?: string };
+
+export const REACTION_LABELS: Record<ReactionType, string> = {
+  NICE_WORK: '👏 Nice work',
+  KEEP_GOING: '🔥 Keep going',
+  I_STUDIED_TODAY: '📚 I studied today',
+  SEE_YOU_TOMORROW: '🌙 See you tomorrow',
+  YOU_GOT_THIS: '💪 You got this',
+  PROUD_OF_YOU: '⭐ Proud of you',
+};
