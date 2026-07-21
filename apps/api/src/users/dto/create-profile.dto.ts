@@ -1,0 +1,67 @@
+import {
+  IsInt,
+  IsString,
+  IsEnum,
+  IsOptional,
+  Min,
+  Max,
+  MaxLength,
+} from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+export enum GenderDto {
+  MALE = 'MALE',
+  FEMALE = 'FEMALE',
+}
+
+export class CreateProfileDto {
+  @ApiProperty({ example: 21, minimum: 16, maximum: 30 })
+  @IsInt()
+  @Min(16)
+  @Max(30)
+  age!: number;
+
+  @ApiProperty({ enum: GenderDto })
+  @IsEnum(GenderDto)
+  gender!: GenderDto;
+
+  @ApiProperty({ example: 'Asia/Kolkata' })
+  @IsString()
+  @MaxLength(64)
+  timezone!: string;
+
+  @ApiProperty({ example: 'JEE Advanced 2027' })
+  @IsString()
+  @MaxLength(100)
+  studyGoal!: string;
+
+  @ApiProperty({
+    example: 540,
+    description: 'Study window start, minutes from midnight local time',
+  })
+  @IsInt()
+  @Min(0)
+  @Max(1439)
+  scheduleStartMinutes!: number;
+
+  @ApiProperty({
+    example: 1260,
+    description: 'Study window end, minutes from midnight local time',
+  })
+  @IsInt()
+  @Min(1)
+  @Max(1440)
+  scheduleEndMinutes!: number;
+
+  @ApiProperty({ example: 240, minimum: 15, maximum: 960 })
+  @IsInt()
+  @Min(15)
+  @Max(960)
+  dailyStudyTargetMinutes!: number;
+
+  @ApiPropertyOptional({ example: 'Third attempt. This time it counts.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(280)
+  bio?: string;
+}
