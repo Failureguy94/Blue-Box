@@ -8,7 +8,7 @@ import { UsersModule } from './users/users.module';
 import { MatchingModule } from './matching/matching.module';
 import { PactsModule } from './pacts/pacts.module';
 import { SessionsModule } from './sessions/sessions.module';
-import { NotificationsModule } from './notifications/notifications.module';
+import { StudyModule } from './study/study.module';
 import { ReportsModule } from './reports/reports.module';
 import { WebsocketModule } from './websocket/websocket.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -30,7 +30,7 @@ import { PrismaModule } from './prisma/prisma.module';
     MatchingModule,
     PactsModule,
     SessionsModule,
-    NotificationsModule,
+    StudyModule,
     ReportsModule,
     WebsocketModule,
     PrismaModule,
