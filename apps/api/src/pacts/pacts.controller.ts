@@ -1,0 +1,89 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Query,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { PactsService } from './pacts.service.js';
+import { SendReactionDto, RevealConsentDto } from './dto/pact.dto.js';
+import { CurrentUser } from '../auth/decorators/index.js';
+
+@ApiTags('Pacts')
+@ApiBearerAuth()
+@Controller('pacts')
+export class PactsController {
+  constructor(private readonly pactsService: PactsService) {}
+
+  @Get('active')
+  @ApiOperation({ summary: 'Get my active pact with partner view' })
+  getActivePact(@CurrentUser('id') userId: string) {
+    return this.pactsService.getActivePact(userId);
+  }
+
+  @Get('history')
+  @ApiOperation({ summary: 'Get my ended pacts' })
+  getPactHistory(@CurrentUser('id') userId: string) {
+    return this.pactsService.getPactHistory(userId);
+  }
+
+  @Get(':id/events')
+  @ApiOperation({ summary: 'Get pact activity feed' })
+  getPactEvents(
+    @CurrentUser('id') userId: string,
+    @Param('id') pactId: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.pactsService.getPactEvents(
+      userId,
+      pactId,
+      limit ? parseInt(limit, 10) : undefined,
+    );
+  }
+
+  @Post(':id/reactions')
+  @ApiOperation({ summary: 'Send a predefined reaction to partner' })
+  sendReaction(
+    @CurrentUser('id') userId: string,
+    @Param('id') pactId: string,
+    @Body() dto: SendReactionDto,
+  ) {
+    return this.pactsService.sendReaction(userId, pactId, dto);
+  }
+
+  @Get(':id/reactions')
+  @ApiOperation({ summary: 'Get pact reactions' })
+  getReactions(
+    @CurrentUser('id') userId: string,
+    @Param('id') pactId: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.pactsService.getReactions(
+      userId,
+      pactId,
+      limit ? parseInt(limit, 10) : undefined,
+    );
+  }
+
+  @Post(':id/reveal-consent')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Privately set identity reveal consent' })
+  setRevealConsent(
+    @CurrentUser('id') userId: string,
+    @Param('id') pactId: string,
+    @Body() dto: RevealConsentDto,
+  ) {
+    return this.pactsService.setRevealConsent(userId, pactId, dto);
+  }
+
+  @Post(':id/end')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Leave / end the pact' })
+  endPact(@CurrentUser('id') userId: string, @Param('id') pactId: string) {
+    return this.pactsService.endPact(userId, pactId);
+  }
+}
