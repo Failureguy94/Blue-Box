@@ -1,23 +1,39 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { api } from '../lib/api';
-import { getSocket } from '../lib/socket';
-import type { QueueStatus } from '../lib/types';
+import { useEffect, useState, useCallback, useRef } from "react";
+import { useNavigate } from "react-router-dom";
+import { api } from "../lib/api";
+import { getSocket } from "../lib/socket";
+import type { QueueStatus } from "../lib/types";
 
 const POLL_MS = 10_000;
+
+const FACTORS = [
+  "Opposite-gender pairing (MVP hypothesis)",
+  "Timezone compatibility",
+  "Study schedule overlap",
+  "Goal similarity",
+  "Reliability compatibility"
+];
+
+function Tick() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4 12.5 L9.5 18 L20 6" />
+    </svg>
+  );
+}
 
 export default function MatchingPage() {
   const navigate = useNavigate();
   const [status, setStatus] = useState<QueueStatus | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const loadStatus = useCallback(async () => {
     try {
-      const s = await api<QueueStatus>('/matching/queue/status');
+      const s = await api<QueueStatus>("/matching/queue/status");
       setStatus(s);
-      if (s.status === 'MATCHED') navigate('/pact');
+      if (s.status === "MATCHED") navigate("/pact");
     } catch {
       // ignore transient poll errors
     }
@@ -27,30 +43,30 @@ export default function MatchingPage() {
     void loadStatus();
 
     const socket = getSocket();
-    const onMatched = () => navigate('/pact');
-    socket?.on('pact:created', onMatched);
+    const onMatched = () => navigate("/pact");
+    socket?.on("pact:created", onMatched);
 
     pollRef.current = setInterval(() => void loadStatus(), POLL_MS);
     return () => {
-      socket?.off('pact:created', onMatched);
+      socket?.off("pact:created", onMatched);
       if (pollRef.current) clearInterval(pollRef.current);
     };
   }, [loadStatus, navigate]);
 
   async function joinQueue() {
-    setError('');
+    setError("");
     setBusy(true);
     try {
-      const result = await api<{ status: string }>('/matching/queue', {
-        method: 'POST',
+      const result = await api<{ status: string }>("/matching/queue", {
+        method: "POST"
       });
-      if (result.status === 'MATCHED') {
-        navigate('/pact');
+      if (result.status === "MATCHED") {
+        navigate("/pact");
         return;
       }
       await loadStatus();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not join queue');
+      setError(err instanceof Error ? err.message : "Could not join queue");
     } finally {
       setBusy(false);
     }
@@ -59,49 +75,73 @@ export default function MatchingPage() {
   async function leaveQueue() {
     setBusy(true);
     try {
-      await api('/matching/queue', { method: 'DELETE' });
+      await api("/matching/queue", { method: "DELETE" });
       await loadStatus();
     } finally {
       setBusy(false);
     }
   }
 
+  const waiting = status?.status === "WAITING";
+
   return (
     <div className="center-page">
-      <div className="card auth-card" style={{ textAlign: 'center' }}>
-        <h2>Find an accountability partner</h2>
-        {status?.status === 'WAITING' ? (
+      <div className="card auth-card" style={{ textAlign: "center" }}>
+        <span className="eyebrow">Matching</span>
+        <h2 style={{ marginTop: "0.3rem" }}>Find an accountability partner</h2>
+
+        {waiting ? (
           <>
-            <p className="muted">
-              Searching for a compatible partner… Matching considers timezone,
-              study schedule, goal, and reliability. You can close this page —
-              we'll pair you as soon as someone compatible joins.
-            </p>
-            <div
-              className="timer-display"
-              style={{ fontSize: '2rem' }}
-              aria-hidden
-            >
-              🔍
+            <div className="searching" aria-hidden>
+              <div className="pulse-box" />
+              <div className="dots">
+                <span />
+                <span />
+                <span />
+              </div>
             </div>
-            <button className="danger" onClick={leaveQueue} disabled={busy}>
+            <p className="muted">
+              Searching for a compatible partner. You can close this page — we'll pair you the
+              moment someone compatible joins.
+            </p>
+            <ul className="factor-list">
+              {FACTORS.map((f) => (
+                <li key={f}>
+                  <Tick />
+                  {f}
+                </li>
+              ))}
+            </ul>
+            <button
+              className="danger"
+              onClick={leaveQueue}
+              disabled={busy}
+              style={{ marginTop: "1.2rem" }}
+            >
               Leave queue
             </button>
           </>
         ) : (
           <>
             <p className="muted">
-              You'll be paired with one person working toward a similar goal on
-              a similar schedule. No browsing, no choosing — just a pact to show
-              up every day.
+              You'll be paired with one person working toward a similar goal on a similar schedule.
+              No browsing, no choosing — just a pact to show up every day.
             </p>
-            <button onClick={joinQueue} disabled={busy}>
-              {busy ? 'Joining…' : 'Join the matching queue'}
+            <ul className="factor-list">
+              {FACTORS.map((f) => (
+                <li key={f}>
+                  <Tick />
+                  {f}
+                </li>
+              ))}
+            </ul>
+            <button onClick={joinQueue} disabled={busy} style={{ marginTop: "1.2rem" }}>
+              {busy ? "Joining…" : "Join the matching queue"}
             </button>
           </>
         )}
         {error && (
-          <p className="error-text" style={{ marginTop: '0.7rem' }}>
+          <p className="error-text" style={{ marginTop: "0.7rem" }}>
             {error}
           </p>
         )}
