@@ -1,5 +1,5 @@
-import { io, type Socket } from 'socket.io-client';
-import { getAccessToken, API_URL } from './api';
+import { io, type Socket } from "socket.io-client";
+import { getAccessToken, API_URL } from "./api";
 
 let socket: Socket | null = null;
 
@@ -7,10 +7,10 @@ let socket: Socket | null = null;
 export function connectSocket(): Socket {
   if (socket?.connected) return socket;
 
-  const base = API_URL.replace(/\/api\/v1$/, '');
+  const base = API_URL.replace(/\/api\/v1$/, "");
   socket = io(base, {
     auth: { token: getAccessToken() },
-    withCredentials: true,
+    withCredentials: true
   });
   return socket;
 }
