@@ -1,11 +1,21 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
-import { api } from '../lib/api';
-import type { StudySession } from '../lib/types';
+import { useEffect, useState, useCallback, useRef } from "react";
+import { api } from "../lib/api";
+import type { StudySession } from "../lib/types";
 
 function fmt(seconds: number): string {
   const m = Math.floor(Math.abs(seconds) / 60);
   const s = Math.abs(seconds) % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+/** Restrained draw-in checkmark shown briefly when a session completes. */
+function CheckDraw() {
+  return (
+    <svg className="check-draw" viewBox="0 0 52 52" aria-hidden>
+      <circle cx="26" cy="26" r="23" />
+      <path d="M15 27 l7 7 l15 -16" />
+    </svg>
+  );
 }
 
 interface Props {
@@ -17,13 +27,14 @@ export default function FocusTimer({ onSessionChange }: Props) {
   const [session, setSession] = useState<StudySession | null>(null);
   const [planned, setPlanned] = useState(50);
   const [elapsed, setElapsed] = useState(0);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [justCompleted, setJustCompleted] = useState(false);
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const loadActive = useCallback(async () => {
     try {
-      const active = await api<StudySession | null>('/study/sessions/active');
+      const active = await api<StudySession | null>("/study/sessions/active");
       setSession(active);
     } catch {
       setSession(null);
@@ -50,17 +61,17 @@ export default function FocusTimer({ onSessionChange }: Props) {
   }, [session]);
 
   async function start() {
-    setError('');
+    setError("");
     setBusy(true);
     try {
-      const s = await api<StudySession>('/study/sessions', {
-        method: 'POST',
-        body: { plannedMinutes: planned },
+      const s = await api<StudySession>("/study/sessions", {
+        method: "POST",
+        body: { plannedMinutes: planned }
       });
       setSession(s);
       onSessionChange();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not start');
+      setError(err instanceof Error ? err.message : "Could not start");
     } finally {
       setBusy(false);
     }
@@ -68,17 +79,19 @@ export default function FocusTimer({ onSessionChange }: Props) {
 
   async function complete() {
     if (!session) return;
-    setError('');
+    setError("");
     setBusy(true);
     try {
       await api(`/study/sessions/${session.id}/complete`, {
-        method: 'POST',
-        body: {},
+        method: "POST",
+        body: {}
       });
       setSession(null);
+      setJustCompleted(true);
+      window.setTimeout(() => setJustCompleted(false), 2200);
       onSessionChange();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not complete');
+      setError(err instanceof Error ? err.message : "Could not complete");
     } finally {
       setBusy(false);
     }
@@ -88,7 +101,7 @@ export default function FocusTimer({ onSessionChange }: Props) {
     if (!session) return;
     setBusy(true);
     try {
-      await api(`/study/sessions/${session.id}/cancel`, { method: 'POST' });
+      await api(`/study/sessions/${session.id}/cancel`, { method: "POST" });
       setSession(null);
       onSessionChange();
     } finally {
@@ -104,17 +117,14 @@ export default function FocusTimer({ onSessionChange }: Props) {
 
     return (
       <div className="timer-ring">
-        <span className={`badge ${done ? 'success' : 'neutral'}`}>
-          {done ? 'Target reached — finish when ready' : 'Focus session active'}
+        <span className={`tag ${done ? "good" : "pending"}`}>
+          {done ? "Target reached — finish when ready" : "Focus session active"}
         </span>
-        <div className="timer-display">
+        <div className={`timer-display${done ? " over" : ""}`}>
           {done ? `+${fmt(elapsed - plannedSeconds)}` : fmt(remaining)}
         </div>
         <div className="progress-bar">
-          <div
-            className={`fill ${done ? 'done' : ''}`}
-            style={{ width: `${pct}%` }}
-          />
+          <div className={`fill ${done ? "done" : ""}`} style={{ width: `${pct}%` }} />
         </div>
         <div className="row">
           <button className="success" onClick={complete} disabled={busy}>
@@ -129,10 +139,28 @@ export default function FocusTimer({ onSessionChange }: Props) {
     );
   }
 
+  if (justCompleted) {
+    return (
+      <div className="timer-ring">
+        <CheckDraw />
+        <p className="success-text" style={{ textAlign: "center" }}>
+          Session logged. That's on the record.
+        </p>
+        <button
+          className="secondary"
+          onClick={() => setJustCompleted(false)}
+          style={{ marginTop: "0.6rem" }}
+        >
+          Start another
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="timer-ring">
       <div className="timer-display">{fmt(planned * 60)}</div>
-      <label style={{ width: '100%' }}>
+      <label style={{ width: "100%" }}>
         Planned focus: {planned} min
         <input
           type="range"
@@ -143,8 +171,8 @@ export default function FocusTimer({ onSessionChange }: Props) {
           onChange={(e) => setPlanned(Number(e.target.value))}
         />
       </label>
-      <button onClick={start} disabled={busy} style={{ marginTop: '0.8rem' }}>
-        {busy ? 'Starting…' : 'Start focus session'}
+      <button onClick={start} disabled={busy} style={{ marginTop: "0.8rem" }}>
+        {busy ? "Starting…" : "Start focus session"}
       </button>
       {error && <p className="error-text">{error}</p>}
     </div>
