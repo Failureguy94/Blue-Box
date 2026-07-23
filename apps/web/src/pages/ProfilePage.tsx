@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { api } from '../lib/api';
-import { useAuth } from '../context/AuthContext';
-import type { PactHistoryItem } from '../lib/types';
+import { useEffect, useState, type FormEvent } from "react";
+import { api } from "../lib/api";
+import { useAuth } from "../context/AuthContext";
+import AnonymousMark from "../components/AnonymousMark";
+import type { PactHistoryItem } from "../lib/types";
 
 interface SessionInfo {
   sessionId: string;
@@ -12,26 +13,26 @@ interface SessionInfo {
 }
 
 function minutesToTime(min: number): string {
-  const h = String(Math.floor(min / 60)).padStart(2, '0');
-  const m = String(min % 60).padStart(2, '0');
+  const h = String(Math.floor(min / 60)).padStart(2, "0");
+  const m = String(min % 60).padStart(2, "0");
   return `${h}:${m}`;
 }
 
 function timeToMinutes(t: string): number {
-  const [h, m] = t.split(':').map(Number);
+  const [h, m] = t.split(":").map(Number);
   return h * 60 + m;
 }
 
 export default function ProfilePage() {
   const { user, profile, refreshProfile, logout } = useAuth();
 
-  const [studyGoal, setStudyGoal] = useState('');
-  const [bio, setBio] = useState('');
-  const [scheduleStart, setScheduleStart] = useState('18:00');
-  const [scheduleEnd, setScheduleEnd] = useState('22:00');
+  const [studyGoal, setStudyGoal] = useState("");
+  const [bio, setBio] = useState("");
+  const [scheduleStart, setScheduleStart] = useState("18:00");
+  const [scheduleEnd, setScheduleEnd] = useState("22:00");
   const [dailyTarget, setDailyTarget] = useState(120);
   const [saved, setSaved] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   const [pactHistory, setPactHistory] = useState<PactHistoryItem[]>([]);
@@ -48,42 +49,42 @@ export default function ProfilePage() {
   }, [profile]);
 
   useEffect(() => {
-    void api<PactHistoryItem[]>('/pacts/history')
+    void api<PactHistoryItem[]>("/pacts/history")
       .then(setPactHistory)
       .catch(() => setPactHistory([]));
-    void api<SessionInfo[]>('/auth/sessions')
+    void api<SessionInfo[]>("/auth/sessions")
       .then(setSessions)
       .catch(() => setSessions([]));
   }, []);
 
   async function handleSave(e: FormEvent) {
     e.preventDefault();
-    setError('');
+    setError("");
     setSaved(false);
     setBusy(true);
     try {
-      await api('/users/me/profile', {
-        method: 'PATCH',
+      await api("/users/me/profile", {
+        method: "PATCH",
         body: {
           studyGoal,
           bio,
           scheduleStartMinutes: timeToMinutes(scheduleStart),
           scheduleEndMinutes: timeToMinutes(scheduleEnd),
-          dailyStudyTargetMinutes: dailyTarget,
-        },
+          dailyStudyTargetMinutes: dailyTarget
+        }
       });
       await refreshProfile();
       setSaved(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save');
+      setError(err instanceof Error ? err.message : "Could not save");
     } finally {
       setBusy(false);
     }
   }
 
   async function revokeOtherSessions() {
-    await api('/auth/sessions', { method: 'DELETE' });
-    const list = await api<SessionInfo[]>('/auth/sessions');
+    await api("/auth/sessions", { method: "DELETE" });
+    const list = await api<SessionInfo[]>("/auth/sessions");
     setSessions(list);
   }
 
@@ -93,12 +94,13 @@ export default function ProfilePage() {
 
   return (
     <div>
-      <h1 style={{ fontSize: '1.4rem' }}>
-        {profile.anonymousCode}{' '}
-        <span className="muted" style={{ fontWeight: 400 }}>
-          (your anonymous identity)
-        </span>
-      </h1>
+      <div className="partner-head" style={{ marginBottom: "1.2rem" }}>
+        <AnonymousMark seed={profile.anonymousCode} size={52} />
+        <div className="who">
+          <span className="eyebrow">Your anonymous identity</span>
+          <h1 style={{ fontSize: "1.5rem", margin: 0 }}>{profile.anonymousCode}</h1>
+        </div>
+      </div>
 
       <div className="grid-2">
         <div className="card">
@@ -144,16 +146,12 @@ export default function ProfilePage() {
             </label>
             <label>
               Bio
-              <textarea
-                value={bio}
-                onChange={(e) => setBio(e.target.value)}
-                maxLength={280}
-              />
+              <textarea value={bio} onChange={(e) => setBio(e.target.value)} maxLength={280} />
             </label>
             {error && <p className="error-text">{error}</p>}
             {saved && <p className="success-text">Saved.</p>}
             <button type="submit" disabled={busy}>
-              {busy ? 'Saving…' : 'Save changes'}
+              {busy ? "Saving…" : "Save changes"}
             </button>
           </form>
         </div>
@@ -161,9 +159,7 @@ export default function ProfilePage() {
         <div>
           <div className="card">
             <h2>Private account</h2>
-            <p className="muted">
-              Never shown to partners before mutual reveal.
-            </p>
+            <p className="muted">Never shown to partners before mutual reveal.</p>
             <p>
               <strong>{user?.displayName}</strong>
               <br />
@@ -180,16 +176,14 @@ export default function ProfilePage() {
               {sessions.map((s) => (
                 <li key={s.sessionId}>
                   <span>{s.deviceInfo.slice(0, 48)}</span>
-                  <span className="when">
-                    {new Date(s.lastActiveAt).toLocaleDateString()}
-                  </span>
+                  <span className="when">{new Date(s.lastActiveAt).toLocaleDateString()}</span>
                 </li>
               ))}
             </ul>
             {sessions.length > 1 && (
               <button
                 className="secondary"
-                style={{ marginTop: '0.8rem' }}
+                style={{ marginTop: "0.8rem" }}
                 onClick={() => void revokeOtherSessions()}
               >
                 Log out other devices
@@ -209,10 +203,10 @@ export default function ProfilePage() {
               <li key={h.id}>
                 <span>
                   {h.partnerAnonymousCode} — {h.partnerStudyGoal} (
-                  {h.endReason.toLowerCase().replace('_', ' ')})
+                  {h.endReason.toLowerCase().replace("_", " ")})
                 </span>
                 <span className="when">
-                  {new Date(h.startedAt).toLocaleDateString()} –{' '}
+                  {new Date(h.startedAt).toLocaleDateString()} –{" "}
                   {new Date(h.endedAt).toLocaleDateString()}
                 </span>
               </li>
