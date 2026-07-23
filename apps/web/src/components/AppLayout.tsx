@@ -1,5 +1,7 @@
-import { NavLink, Outlet, Navigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { NavLink, Outlet, Navigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import BoxMark from "./BoxMark";
+import ThemeToggle from "./ThemeToggle";
 
 /** Authenticated shell — redirects to login / onboarding as needed. */
 export default function AppLayout() {
@@ -20,18 +22,16 @@ export default function AppLayout() {
     <div className="app-shell">
       <header className="topnav">
         <NavLink to="/dashboard" className="brand">
-          Blue<span>-Box</span>
+          <BoxMark />
+          Blue-Box
         </NavLink>
         <nav>
           <NavLink to="/dashboard">Today</NavLink>
           <NavLink to="/pact">Pact</NavLink>
           <NavLink to="/matching">Matching</NavLink>
           <NavLink to="/profile">Profile</NavLink>
-          <button
-            className="secondary"
-            style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }}
-            onClick={() => void logout()}
-          >
+          <ThemeToggle />
+          <button className="ghost" onClick={() => void logout()}>
             Log out
           </button>
         </nav>
