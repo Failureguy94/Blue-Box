@@ -1,27 +1,28 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { api } from '../lib/api';
-import type { ActivePact } from '../lib/types';
+import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
+import { api } from "../lib/api";
+import AnonymousMark from "../components/AnonymousMark";
+import type { ActivePact } from "../lib/types";
 
 const REASONS = [
-  { value: 'HARASSMENT', label: 'Harassment' },
-  { value: 'IDENTITY_PRESSURE', label: 'Pressuring me to reveal identity' },
-  { value: 'SPAM', label: 'Spam or misuse' },
-  { value: 'INAPPROPRIATE_BIO', label: 'Inappropriate bio' },
-  { value: 'OTHER', label: 'Other' },
+  { value: "HARASSMENT", label: "Harassment" },
+  { value: "IDENTITY_PRESSURE", label: "Pressuring me to reveal identity" },
+  { value: "SPAM", label: "Spam or misuse" },
+  { value: "INAPPROPRIATE_BIO", label: "Inappropriate bio" },
+  { value: "OTHER", label: "Other" }
 ];
 
 export default function ReportPage() {
   const navigate = useNavigate();
   const [pact, setPact] = useState<ActivePact | null>(null);
-  const [reason, setReason] = useState('HARASSMENT');
-  const [details, setDetails] = useState('');
-  const [error, setError] = useState('');
+  const [reason, setReason] = useState("HARASSMENT");
+  const [details, setDetails] = useState("");
+  const [error, setError] = useState("");
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    void api<ActivePact | null>('/pacts/active')
+    void api<ActivePact | null>("/pacts/active")
       .then(setPact)
       .catch(() => setPact(null));
   }, []);
@@ -29,16 +30,16 @@ export default function ReportPage() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!pact) return;
-    setError('');
+    setError("");
     setBusy(true);
     try {
-      await api('/reports', {
-        method: 'POST',
-        body: { pactId: pact.id, reason, details },
+      await api("/reports", {
+        method: "POST",
+        body: { pactId: pact.id, reason, details }
       });
       setDone(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not submit report');
+      setError(err instanceof Error ? err.message : "Could not submit report");
     } finally {
       setBusy(false);
     }
@@ -50,22 +51,21 @@ export default function ReportPage() {
         <h2>Report your partner</h2>
         {done ? (
           <>
-            <p className="success-text">
-              Report submitted. Our moderation team will review it.
-            </p>
-            <button onClick={() => navigate('/pact')}>Back to pact</button>
+            <p className="success-text">Report submitted. Our moderation team will review it.</p>
+            <button onClick={() => navigate("/pact")}>Back to pact</button>
           </>
         ) : pact ? (
           <form onSubmit={handleSubmit}>
-            <p className="muted">
-              Reporting {pact.partner.anonymousCode}. Reports are confidential.
-            </p>
+            <div className="partner-head" style={{ marginBottom: "0.4rem" }}>
+              <AnonymousMark seed={pact.partner.anonymousCode} size={36} />
+              <div className="who">
+                <span className="code">{pact.partner.anonymousCode}</span>
+                <span className="muted">Reports are confidential.</span>
+              </div>
+            </div>
             <label>
               Reason
-              <select
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-              >
+              <select value={reason} onChange={(e) => setReason(e.target.value)}>
                 {REASONS.map((r) => (
                   <option key={r.value} value={r.value}>
                     {r.label}
@@ -83,13 +83,12 @@ export default function ReportPage() {
             </label>
             {error && <p className="error-text">{error}</p>}
             <button type="submit" className="danger" disabled={busy}>
-              {busy ? 'Submitting…' : 'Submit report'}
+              {busy ? "Submitting…" : "Submit report"}
             </button>
           </form>
         ) : (
           <p className="muted">
-            You need an active pact to file a report — reports apply to your
-            current partner.
+            You need an active pact to file a report — reports apply to your current partner.
           </p>
         )}
       </div>
