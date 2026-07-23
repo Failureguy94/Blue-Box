@@ -1,15 +1,12 @@
-import { useEffect, useState, useCallback } from 'react';
-import { Link } from 'react-router-dom';
-import { api } from '../lib/api';
-import { getSocket } from '../lib/socket';
-import FocusTimer from '../components/FocusTimer';
-import StatTiles from '../components/StatTiles';
-import type {
-  Stats,
-  TodayCheckIn,
-  CheckInRecord,
-  ActivePact,
-} from '../lib/types';
+import { useEffect, useState, useCallback } from "react";
+import { Link } from "react-router-dom";
+import { api } from "../lib/api";
+import { getSocket } from "../lib/socket";
+import FocusTimer from "../components/FocusTimer";
+import StatTiles from "../components/StatTiles";
+import CheckInStrip from "../components/CheckInStrip";
+import AnonymousMark from "../components/AnonymousMark";
+import type { Stats, TodayCheckIn, CheckInRecord, ActivePact } from "../lib/types";
 
 export default function DashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
@@ -17,19 +14,20 @@ export default function DashboardPage() {
   const [history, setHistory] = useState<CheckInRecord[]>([]);
   const [pact, setPact] = useState<ActivePact | null>(null);
   const [checkInBusy, setCheckInBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [justCheckedIn, setJustCheckedIn] = useState(false);
+  const [error, setError] = useState("");
 
   const loadAll = useCallback(async () => {
     const [s, t, h, p] = await Promise.allSettled([
-      api<Stats>('/users/me/stats'),
-      api<TodayCheckIn>('/study/check-in/today'),
-      api<CheckInRecord[]>('/study/check-in/history?limit=30'),
-      api<ActivePact | null>('/pacts/active'),
+      api<Stats>("/users/me/stats"),
+      api<TodayCheckIn>("/study/check-in/today"),
+      api<CheckInRecord[]>("/study/check-in/history?limit=30"),
+      api<ActivePact | null>("/pacts/active")
     ]);
-    if (s.status === 'fulfilled') setStats(s.value);
-    if (t.status === 'fulfilled') setToday(t.value);
-    if (h.status === 'fulfilled') setHistory(h.value);
-    if (p.status === 'fulfilled') setPact(p.value);
+    if (s.status === "fulfilled") setStats(s.value);
+    if (t.status === "fulfilled") setToday(t.value);
+    if (h.status === "fulfilled") setHistory(h.value);
+    if (p.status === "fulfilled") setPact(p.value);
   }, []);
 
   useEffect(() => {
@@ -38,13 +36,13 @@ export default function DashboardPage() {
     if (!socket) return;
     const refresh = () => void loadAll();
     const events = [
-      'partner:session_started',
-      'partner:session_completed',
-      'partner:check_in_completed',
-      'pact:created',
-      'pact:at_risk',
-      'pact:ended',
-      'pact:revealed',
+      "partner:session_started",
+      "partner:session_completed",
+      "partner:check_in_completed",
+      "pact:created",
+      "pact:at_risk",
+      "pact:ended",
+      "pact:revealed"
     ];
     events.forEach((e) => socket.on(e, refresh));
     return () => {
@@ -53,13 +51,15 @@ export default function DashboardPage() {
   }, [loadAll]);
 
   async function completeCheckIn() {
-    setError('');
+    setError("");
     setCheckInBusy(true);
     try {
-      await api('/study/check-in', { method: 'POST' });
+      await api("/study/check-in", { method: "POST" });
+      setJustCheckedIn(true);
+      window.setTimeout(() => setJustCheckedIn(false), 2400);
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Check-in failed');
+      setError(err instanceof Error ? err.message : "Check-in failed");
     } finally {
       setCheckInBusy(false);
     }
@@ -70,17 +70,34 @@ export default function DashboardPage() {
     today.dailyTargetMinutes > 0 &&
     today.studyMinutes >= today.dailyTargetMinutes;
 
+  const partnerStatus = (p: ActivePact) => {
+    if (p.partner.todayStatus === "COMPLETED")
+      return {
+        cls: "good",
+        text: `Checked in today · ${p.partner.todayStudyMinutes} min`
+      };
+    if (p.partner.activeSession) return { cls: "pending", text: "Studying right now" };
+    return { cls: "warn", text: "Not checked in yet today" };
+  };
+
   return (
     <div>
-      <h1 style={{ fontSize: '1.4rem' }}>Today</h1>
+      <span className="eyebrow">
+        {new Date().toLocaleDateString(undefined, {
+          weekday: "long",
+          month: "long",
+          day: "numeric"
+        })}
+      </span>
+      <h1 style={{ fontSize: "1.7rem", marginTop: "0.2rem" }}>Your ledger</h1>
       <StatTiles stats={stats} />
 
-      <div className="grid-2" style={{ marginTop: '1.1rem' }}>
+      <div className="grid-2" style={{ marginTop: "1.1rem" }}>
         <div className="card">
-          <div className="spread">
+          <div className="card-head">
             <h2>Focus session</h2>
             {today && (
-              <span className="muted">
+              <span className="muted tnum">
                 {today.studyMinutes}/{today.dailyTargetMinutes} min today
               </span>
             )}
@@ -89,80 +106,76 @@ export default function DashboardPage() {
         </div>
 
         <div className="card">
-          <h2>Daily check-in</h2>
-          {today?.status === 'COMPLETED' ? (
-            <>
-              <span className="badge success">Checked in for {today.date}</span>
-              <p className="muted" style={{ marginTop: '0.7rem' }}>
-                You showed up today. Your partner can see it.
-              </p>
-            </>
+          <div className="card-head">
+            <h2>Daily check-in</h2>
+            {today?.status === "COMPLETED" && <span className="tag good">Done · {today.date}</span>}
+          </div>
+
+          {today?.status === "COMPLETED" ? (
+            <p className="muted" style={{ marginTop: 0 }}>
+              You showed up today. Your partner can see it — that's the whole point.
+            </p>
+          ) : justCheckedIn ? (
+            <p className="success-text">Marked complete. Streak intact.</p>
           ) : (
             <>
-              <p className="muted">
+              <p className="muted" style={{ marginTop: 0 }}>
                 {targetMet
-                  ? 'Target reached — lock in your day.'
-                  : 'Complete study time, then check in to keep your streak.'}
+                  ? "Target reached — lock in your day."
+                  : "Put in your study time, then check in to hold your streak."}
               </p>
               <button
-                className={targetMet ? 'success' : undefined}
+                className={targetMet ? "success" : undefined}
                 onClick={completeCheckIn}
                 disabled={checkInBusy}
               >
-                {checkInBusy ? 'Checking in…' : 'Mark today complete'}
+                {checkInBusy ? "Checking in…" : "Mark today complete"}
               </button>
               {error && (
-                <p className="error-text" style={{ marginTop: '0.5rem' }}>
+                <p className="error-text" style={{ marginTop: "0.5rem" }}>
                   {error}
                 </p>
               )}
             </>
           )}
 
-          <h2 style={{ marginTop: '1.3rem' }}>Last 30 days</h2>
-          <div className="checkin-strip">
-            {[...history].reverse().map((c) => (
-              <div
-                key={c.id}
-                className={`day ${c.status.toLowerCase()}`}
-                title={`${c.date}: ${c.status} (${c.studyMinutes} min)`}
-              />
-            ))}
-            {history.length === 0 && (
-              <span className="muted">No history yet — today is day one.</span>
-            )}
-          </div>
+          <div className="divider" />
+          <h2 style={{ fontSize: "0.98rem" }}>Last 30 days</h2>
+          <CheckInStrip
+            history={history}
+            targetMinutes={today?.dailyTargetMinutes ?? 120}
+            todayDate={today?.date}
+          />
         </div>
       </div>
 
       <div className="card">
-        <div className="spread">
+        <div className="card-head">
           <h2>Accountability partner</h2>
           {pact && (
-            <span
-              className={`badge ${
-                pact.status === 'AT_RISK' ? 'warning' : 'success'
-              }`}
-            >
-              {pact.status.replace('_', ' ')}
+            <span className={`tag ${pact.status === "AT_RISK" ? "warn" : "good"}`}>
+              {pact.status.replace("_", " ")}
             </span>
           )}
         </div>
         {pact ? (
           <div className="spread">
-            <div>
-              <p style={{ marginBottom: '0.25rem', fontWeight: 700 }}>
-                {pact.partner.displayName ?? pact.partner.anonymousCode}
-              </p>
-              <p className="muted" style={{ margin: 0 }}>
-                {pact.partner.todayStatus === 'COMPLETED'
-                  ? `✅ Checked in today (${pact.partner.todayStudyMinutes} min)`
-                  : pact.partner.activeSession
-                    ? '📖 Studying right now'
-                    : '⏳ Not checked in yet today'}
-              </p>
+            <div className="partner-head">
+              <AnonymousMark
+                seed={pact.partner.anonymousCode}
+                size={46}
+                revealed={pact.status === "REVEALED"}
+                avatarUrl={pact.partner.avatarUrl}
+                displayName={pact.partner.displayName}
+              />
+              <div className="who">
+                <span className="code">
+                  {pact.partner.displayName ?? pact.partner.anonymousCode}
+                </span>
+                <span className={`tag ${partnerStatus(pact).cls}`}>{partnerStatus(pact).text}</span>
+              </div>
             </div>
-            <Link to="/pact">
+            <Link to="/pact" style={{ borderBottom: "none" }}>
               <button className="secondary">Open pact</button>
             </Link>
           </div>
@@ -171,7 +184,7 @@ export default function DashboardPage() {
             <p className="muted" style={{ margin: 0 }}>
               You don't have a partner yet.
             </p>
-            <Link to="/matching">
+            <Link to="/matching" style={{ borderBottom: "none" }}>
               <button>Find a partner</button>
             </Link>
           </div>
