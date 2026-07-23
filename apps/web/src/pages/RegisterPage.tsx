@@ -1,28 +1,29 @@
-import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import AuthShell from "../components/AuthShell";
 
 export default function RegisterPage() {
   const { register, verifyEmail } = useAuth();
   const navigate = useNavigate();
 
-  const [step, setStep] = useState<'form' | 'otp'>('form');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState('');
-  const [otp, setOtp] = useState('');
-  const [error, setError] = useState('');
+  const [step, setStep] = useState<"form" | "otp">("form");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [otp, setOtp] = useState("");
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function handleRegister(e: FormEvent) {
     e.preventDefault();
-    setError('');
+    setError("");
     setBusy(true);
     try {
       await register(email, password, displayName);
-      setStep('otp');
+      setStep("otp");
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Registration failed');
+      setError(err instanceof Error ? err.message : "Registration failed");
     } finally {
       setBusy(false);
     }
@@ -30,27 +31,26 @@ export default function RegisterPage() {
 
   async function handleVerify(e: FormEvent) {
     e.preventDefault();
-    setError('');
+    setError("");
     setBusy(true);
     try {
       await verifyEmail(email, otp);
-      navigate('/onboarding');
+      navigate("/onboarding");
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Verification failed');
+      setError(err instanceof Error ? err.message : "Verification failed");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="center-page">
+    <AuthShell>
       <div className="card auth-card">
-        {step === 'form' ? (
+        {step === "form" ? (
           <>
             <h2>Create your account</h2>
             <p className="muted">
-              Your name and email stay private. Partners only ever see your
-              anonymous profile.
+              Your name and email stay private. Partners only ever see your anonymous profile.
             </p>
             <form onSubmit={handleRegister}>
               <label>
@@ -86,10 +86,10 @@ export default function RegisterPage() {
               </label>
               {error && <p className="error-text">{error}</p>}
               <button type="submit" disabled={busy}>
-                {busy ? 'Creating…' : 'Sign up'}
+                {busy ? "Creating…" : "Sign up"}
               </button>
             </form>
-            <p className="muted" style={{ marginTop: '1rem' }}>
+            <p className="muted" style={{ marginTop: "1rem" }}>
               Already have an account? <Link to="/login">Log in</Link>
             </p>
           </>
@@ -114,12 +114,12 @@ export default function RegisterPage() {
               </label>
               {error && <p className="error-text">{error}</p>}
               <button type="submit" disabled={busy}>
-                {busy ? 'Verifying…' : 'Verify email'}
+                {busy ? "Verifying…" : "Verify email"}
               </button>
             </form>
           </>
         )}
       </div>
-    </div>
+    </AuthShell>
   );
 }
