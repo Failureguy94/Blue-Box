@@ -1,34 +1,35 @@
-import { useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { api } from '../lib/api';
+import { useState, type FormEvent } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { api } from "../lib/api";
+import AuthShell from "../components/AuthShell";
 
 export default function ResetPasswordPage() {
   const [params] = useSearchParams();
-  const token = params.get('token') ?? '';
-  const [newPassword, setNewPassword] = useState('');
+  const token = params.get("token") ?? "";
+  const [newPassword, setNewPassword] = useState("");
   const [done, setDone] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    setError('');
+    setError("");
     setBusy(true);
     try {
-      await api('/auth/reset-password', {
-        method: 'POST',
-        body: { token, newPassword },
+      await api("/auth/reset-password", {
+        method: "POST",
+        body: { token, newPassword }
       });
       setDone(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Reset failed');
+      setError(err instanceof Error ? err.message : "Reset failed");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="center-page">
+    <AuthShell>
       <div className="card auth-card">
         <h2>Set a new password</h2>
         {done ? (
@@ -53,14 +54,12 @@ export default function ResetPasswordPage() {
             </label>
             {error && <p className="error-text">{error}</p>}
             <button type="submit" disabled={busy || !token}>
-              {busy ? 'Saving…' : 'Reset password'}
+              {busy ? "Saving…" : "Reset password"}
             </button>
-            {!token && (
-              <p className="error-text">Missing reset token in the link.</p>
-            )}
+            {!token && <p className="error-text">Missing reset token in the link.</p>}
           </form>
         )}
       </div>
-    </div>
+    </AuthShell>
   );
 }
