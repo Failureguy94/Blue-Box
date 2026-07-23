@@ -4,15 +4,14 @@
  */
 
 const API_URL =
-  (import.meta.env.VITE_API_URL as string | undefined) ??
-  'http://localhost:3000/api/v1';
+  (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:3000/api/v1";
 
-let accessToken: string | null = localStorage.getItem('bb_access_token');
+let accessToken: string | null = localStorage.getItem("bb_access_token");
 
 export function setAccessToken(token: string | null) {
   accessToken = token;
-  if (token) localStorage.setItem('bb_access_token', token);
-  else localStorage.removeItem('bb_access_token');
+  if (token) localStorage.setItem("bb_access_token", token);
+  else localStorage.removeItem("bb_access_token");
 }
 
 export function getAccessToken() {
@@ -25,11 +24,11 @@ export class ApiError extends Error {
 
   constructor(status: number, body: unknown) {
     const message =
-      typeof body === 'object' && body !== null && 'message' in body
+      typeof body === "object" && body !== null && "message" in body
         ? Array.isArray((body as { message: unknown }).message)
-          ? ((body as { message: string[] }).message[0] ?? 'Request failed')
+          ? ((body as { message: string[] }).message[0] ?? "Request failed")
           : String((body as { message: unknown }).message)
-        : 'Request failed';
+        : "Request failed";
     super(message);
     this.status = status;
     this.body = body;
@@ -39,8 +38,8 @@ export class ApiError extends Error {
 async function refreshAccessToken(): Promise<boolean> {
   try {
     const res = await fetch(`${API_URL}/auth/refresh`, {
-      method: 'POST',
-      credentials: 'include',
+      method: "POST",
+      credentials: "include"
     });
     if (!res.ok) return false;
     const data = (await res.json()) as { accessToken: string | null };
@@ -55,17 +54,17 @@ async function refreshAccessToken(): Promise<boolean> {
 export async function api<T = unknown>(
   path: string,
   options: { method?: string; body?: unknown } = {},
-  retry = true,
+  retry = true
 ): Promise<T> {
   const headers: Record<string, string> = {};
-  if (options.body !== undefined) headers['Content-Type'] = 'application/json';
-  if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
+  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
 
   const res = await fetch(`${API_URL}${path}`, {
-    method: options.method ?? 'GET',
+    method: options.method ?? "GET",
     headers,
-    credentials: 'include',
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    credentials: "include",
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined
   });
 
   if (res.status === 401 && retry) {
