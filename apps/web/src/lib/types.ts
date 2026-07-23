@@ -1,6 +1,6 @@
 // ─── Shared frontend types (mirror API responses) ────────
 
-export type Gender = 'MALE' | 'FEMALE';
+export type Gender = "MALE" | "FEMALE";
 
 export interface AuthUser {
   id: string;
@@ -35,8 +35,8 @@ export interface Stats {
   missedCheckIns: number;
 }
 
-export type CheckInStatus = 'PENDING' | 'COMPLETED' | 'MISSED';
-export type PactStatus = 'ACTIVE' | 'AT_RISK' | 'ENDED' | 'REVEALED';
+export type CheckInStatus = "PENDING" | "COMPLETED" | "MISSED";
+export type PactStatus = "ACTIVE" | "AT_RISK" | "ENDED" | "REVEALED";
 
 export interface TodayCheckIn {
   date: string;
@@ -58,7 +58,7 @@ export interface StudySession {
   endedAt: string | null;
   plannedMinutes: number;
   completedMinutes: number;
-  status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+  status: "ACTIVE" | "COMPLETED" | "CANCELLED";
 }
 
 export interface PartnerView {
@@ -101,12 +101,12 @@ export interface PactHistoryItem {
 }
 
 export type ReactionType =
-  | 'NICE_WORK'
-  | 'KEEP_GOING'
-  | 'I_STUDIED_TODAY'
-  | 'SEE_YOU_TOMORROW'
-  | 'YOU_GOT_THIS'
-  | 'PROUD_OF_YOU';
+  | "NICE_WORK"
+  | "KEEP_GOING"
+  | "I_STUDIED_TODAY"
+  | "SEE_YOU_TOMORROW"
+  | "YOU_GOT_THIS"
+  | "PROUD_OF_YOU";
 
 export interface Reaction {
   id: string;
@@ -124,15 +124,15 @@ export interface PactEvent {
 }
 
 export type QueueStatus =
-  | { status: 'IDLE' }
-  | { status: 'WAITING'; since?: string }
-  | { status: 'MATCHED'; pactId?: string };
+  | { status: "IDLE" }
+  | { status: "WAITING"; since?: string }
+  | { status: "MATCHED"; pactId?: string };
 
 export const REACTION_LABELS: Record<ReactionType, string> = {
-  NICE_WORK: '👏 Nice work',
-  KEEP_GOING: '🔥 Keep going',
-  I_STUDIED_TODAY: '📚 I studied today',
-  SEE_YOU_TOMORROW: '🌙 See you tomorrow',
-  YOU_GOT_THIS: '💪 You got this',
-  PROUD_OF_YOU: '⭐ Proud of you',
+  NICE_WORK: "👏 Nice work",
+  KEEP_GOING: "🔥 Keep going",
+  I_STUDIED_TODAY: "📚 I studied today",
+  SEE_YOU_TOMORROW: "🌙 See you tomorrow",
+  YOU_GOT_THIS: "💪 You got this",
+  PROUD_OF_YOU: "⭐ Proud of you"
 };
