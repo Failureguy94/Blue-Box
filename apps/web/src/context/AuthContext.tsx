@@ -1,25 +1,14 @@
-import {
-  createContext,
-  useContext,
-  useState,
-  useEffect,
-  useCallback,
-  type ReactNode,
-} from 'react';
-import { api, setAccessToken, getAccessToken } from '../lib/api';
-import { connectSocket, disconnectSocket } from '../lib/socket';
-import type { AuthUser, Profile } from '../lib/types';
+import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react";
+import { api, setAccessToken, getAccessToken } from "../lib/api";
+import { connectSocket, disconnectSocket } from "../lib/socket";
+import type { AuthUser, Profile } from "../lib/types";
 
 interface AuthContextValue {
   user: AuthUser | null;
   profile: Profile | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (
-    email: string,
-    password: string,
-    displayName: string,
-  ) => Promise<void>;
+  register: (email: string, password: string, displayName: string) => Promise<void>;
   verifyEmail: (email: string, otp: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -35,7 +24,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadProfile = useCallback(async () => {
     try {
-      const p = await api<Profile>('/users/me/profile');
+      const p = await api<Profile>("/users/me/profile");
       setProfile(p);
     } catch {
       setProfile(null); // 404 = onboarding not done yet
@@ -44,7 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const bootstrapUser = useCallback(async () => {
     try {
-      const me = await api<AuthUser & { sessionId: string }>('/auth/me');
+      const me = await api<AuthUser & { sessionId: string }>("/auth/me");
       setUser(me);
       connectSocket();
       await loadProfile();
@@ -61,8 +50,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       void bootstrapUser();
     } else {
       // Try a cookie-based refresh once on load
-      void api<{ accessToken: string | null }>('/auth/refresh', {
-        method: 'POST',
+      void api<{ accessToken: string | null }>("/auth/refresh", {
+        method: "POST"
       })
         .then((res) => {
           if (res.accessToken) {
@@ -82,44 +71,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       connectSocket();
       await loadProfile();
     },
-    [loadProfile],
+    [loadProfile]
   );
 
   const login = useCallback(
     async (email: string, password: string) => {
-      const result = await api<{ accessToken: string; user: AuthUser }>(
-        '/auth/login',
-        { method: 'POST', body: { email, password } },
-      );
+      const result = await api<{ accessToken: string; user: AuthUser }>("/auth/login", {
+        method: "POST",
+        body: { email, password }
+      });
       await handleAuthResult(result);
     },
-    [handleAuthResult],
+    [handleAuthResult]
   );
 
-  const register = useCallback(
-    async (email: string, password: string, displayName: string) => {
-      await api('/auth/register', {
-        method: 'POST',
-        body: { email, password, displayName },
-      });
-    },
-    [],
-  );
+  const register = useCallback(async (email: string, password: string, displayName: string) => {
+    await api("/auth/register", {
+      method: "POST",
+      body: { email, password, displayName }
+    });
+  }, []);
 
   const verifyEmail = useCallback(
     async (email: string, otp: string) => {
-      const result = await api<{ accessToken: string; user: AuthUser }>(
-        '/auth/verify-email',
-        { method: 'POST', body: { email, otp } },
-      );
+      const result = await api<{ accessToken: string; user: AuthUser }>("/auth/verify-email", {
+        method: "POST",
+        body: { email, otp }
+      });
       await handleAuthResult(result);
     },
-    [handleAuthResult],
+    [handleAuthResult]
   );
 
   const logout = useCallback(async () => {
     try {
-      await api('/auth/logout', { method: 'POST' });
+      await api("/auth/logout", { method: "POST" });
     } catch {
       // Best-effort — clear locally regardless
     }
@@ -134,7 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAccessToken(token);
       await bootstrapUser();
     },
-    [bootstrapUser],
+    [bootstrapUser]
   );
 
   return (
@@ -148,7 +134,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         verifyEmail,
         logout,
         refreshProfile: loadProfile,
-        setTokenFromCallback,
+        setTokenFromCallback
       }}
     >
       {children}
@@ -158,6 +144,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth must be used within AuthProvider');
+  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
   return ctx;
 }
