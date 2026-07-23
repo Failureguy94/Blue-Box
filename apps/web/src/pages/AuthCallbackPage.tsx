@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useEffect, useRef } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 
 /** Handles the Google OAuth redirect: /auth/callback?token=<accessToken> */
 export default function AuthCallbackPage() {
@@ -13,12 +13,12 @@ export default function AuthCallbackPage() {
     if (handled.current) return;
     handled.current = true;
 
-    const token = params.get('token');
+    const token = params.get("token");
     if (!token) {
-      navigate('/login');
+      navigate("/login");
       return;
     }
-    void setTokenFromCallback(token).then(() => navigate('/dashboard'));
+    void setTokenFromCallback(token).then(() => navigate("/dashboard"));
   }, [params, navigate, setTokenFromCallback]);
 
   return (
