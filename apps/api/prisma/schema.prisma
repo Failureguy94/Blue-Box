@@ -1,9 +1,15 @@
 // Blue-Box Prisma Schema
 // Docs: https://pris.ly/d/prisma-schema
 
+// moduleFormat is pinned on purpose. Prisma infers it from compilerOptions.module
+// and only treats the literal string "commonjs" as CJS, so this project's
+// "nodenext" would be misread as ESM and emit ESM-only syntax into a package
+// that tsc compiles to CommonJS. See docs/prisma-client-generation.md.
 generator client {
-  provider = "prisma-client"
-  output   = "../generated/prisma"
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  moduleFormat = "cjs"
+  runtime      = "nodejs"
 }
 
 datasource db {
@@ -122,6 +128,7 @@ model User {
 
   emailVerifications EmailVerification[]
   passwordResets     PasswordReset[]
+  refreshTokens      RefreshToken[]
 
   anonymousProfile  AnonymousProfile?
   stats             AccountabilityStats?
@@ -138,6 +145,30 @@ model User {
   reportsReceived   Report[]            @relation("ReportReported")
 
   @@map("users")
+}
+
+// Refresh tokens are never stored in plaintext. `tokenHash` holds the SHA-256
+// digest of the signed JWT; `id` is the token's `jti`, which gives an indexed
+// lookup without needing the token itself. Rotation links rows through
+// `replacedById`, and every row minted from one login shares a `family` so a
+// replayed (already-revoked) token can revoke the whole lineage at once.
+model RefreshToken {
+  id           String    @id
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash    String
+  family       String
+  deviceInfo   String    @default("unknown")
+  ipAddress    String    @default("unknown")
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId])
+  @@index([family])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
 }
 
 model EmailVerification {
