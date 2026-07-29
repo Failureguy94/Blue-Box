@@ -1,0 +1,44 @@
+import * as Joi from 'joi';
+
+export const envValidationSchema = Joi.object({
+  // Database
+  DATABASE_URL: Joi.string().required(),
+
+  // JWT
+  JWT_ACCESS_SECRET: Joi.string().required(),
+  JWT_REFRESH_SECRET: Joi.string().required(),
+  JWT_ACCESS_EXPIRY: Joi.string().default('15m'),
+  JWT_REFRESH_EXPIRY: Joi.string().default('30d'),
+
+  // Redis (Optional — SessionsService falls back to an in-memory store)
+  REDIS_HOST: Joi.string().allow('').default(''),
+  REDIS_PORT: Joi.number().allow('').default(''),
+  REDIS_PASSWORD: Joi.string().allow('').default(''),
+
+  // ─── Phase 2+ ───────────────────────────────────────────
+  // Optional while Google OAuth, email verification and Turnstile are
+  // disabled. Make these required again when those features are wired up.
+
+  // Google OAuth
+  GOOGLE_CLIENT_ID: Joi.string().optional(),
+  GOOGLE_CLIENT_SECRET: Joi.string().optional(),
+  GOOGLE_CALLBACK_URL: Joi.string().uri().optional(),
+
+  // Email
+  RESEND_API_KEY: Joi.string().optional(),
+  EMAIL_FROM: Joi.string().email().optional(),
+
+  // Turnstile
+  TURNSTILE_SITE_KEY: Joi.string().optional(),
+  TURNSTILE_SECRET_KEY: Joi.string().optional(),
+
+  // ────────────────────────────────────────────────────────
+
+  // App
+  PORT: Joi.number().default(3000),
+  FRONTEND_URL: Joi.string().uri().required(),
+  COOKIE_DOMAIN: Joi.string().optional(),
+  NODE_ENV: Joi.string()
+    .valid('development', 'production', 'test')
+    .default('development'),
+});
