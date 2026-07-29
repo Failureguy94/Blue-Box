@@ -7,34 +7,27 @@ import {
   Req,
   Res,
   Param,
-  UseGuards,
   HttpCode,
   HttpStatus,
+  UnauthorizedException,
 } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import * as express from 'express';
 import { ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service.js';
-import { SessionsService } from '../sessions/sessions.service.js';
-import {
-  RegisterDto,
-  LoginDto,
-  VerifyEmailDto,
-  ForgotPasswordDto,
-  ResetPasswordDto,
-} from './dto/index.js';
+import { RegisterDto, LoginDto } from './dto/index.js';
 import { Public, CurrentUser } from './decorators/index.js';
 
 // Cookie configuration — extracted for consistency
 const REFRESH_COOKIE_NAME = 'bb_refresh_token';
+const REFRESH_COOKIE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+const REFRESH_COOKIE_PATH = '/api/v1/auth';
 
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
   constructor(
     private readonly authService: AuthService,
-    private readonly sessionsService: SessionsService,
     private readonly configService: ConfigService,
   ) {}
 
@@ -42,22 +35,14 @@ export class AuthController {
 
   @Public()
   @Post('register')
-  @ApiOperation({ summary: 'Register a new account' })
-  async register(@Body() dto: RegisterDto) {
-    return this.authService.register(dto);
-  }
-
-  // ─── Email Verification ─────────────────────────────────
-
-  @Public()
-  @Post('verify-email')
-  @ApiOperation({ summary: 'Verify email with OTP' })
-  async verifyEmail(
-    @Body() dto: VerifyEmailDto,
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Register a new account and sign in' })
+  async register(
+    @Body() dto: RegisterDto,
     @Req() req: express.Request,
     @Res({ passthrough: true }) res: express.Response,
   ) {
-    const result = await this.authService.verifyEmail(
+    const result = await this.authService.register(
       dto,
       req.headers['user-agent'] ?? 'unknown',
       req.ip ?? 'unknown',
@@ -88,50 +73,12 @@ export class AuthController {
     return { accessToken: result.accessToken, user: result.user };
   }
 
-  // ─── Google OAuth ───────────────────────────────────────
-
-  @Public()
-  @Get('google')
-  @UseGuards(AuthGuard('google'))
-  @ApiOperation({ summary: 'Initiate Google OAuth flow' })
-  googleAuth() {
-    // Guard redirects to Google
-  }
-
-  @Public()
-  @Get('google/callback')
-  @UseGuards(AuthGuard('google'))
-  @ApiOperation({ summary: 'Google OAuth callback' })
-  async googleCallback(
-    @Req() req: express.Request,
-    @Res() res: express.Response,
-  ) {
-    const result = await this.authService.googleLogin(
-      req.user as {
-        googleId: string;
-        email: string;
-        displayName: string;
-        avatarUrl: string | null;
-      },
-      req.headers['user-agent'] ?? 'unknown',
-      req.ip ?? 'unknown',
-    );
-
-    this.setRefreshCookie(res, result._refreshToken);
-
-    const frontendUrl = this.configService.get<string>(
-      'FRONTEND_URL',
-      'http://localhost:5173',
-    );
-    res.redirect(`${frontendUrl}/auth/callback?token=${result.accessToken}`);
-  }
-
   // ─── Token Refresh ──────────────────────────────────────
 
   @Public()
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Refresh access token using refresh cookie' })
+  @ApiOperation({ summary: 'Rotate the refresh cookie for a new access token' })
   async refresh(
     @Req() req: express.Request,
     @Res({ passthrough: true }) res: express.Response,
@@ -141,17 +88,23 @@ export class AuthController {
 
     if (!refreshToken) {
       this.clearRefreshCookie(res);
-      return { accessToken: null };
+      throw new UnauthorizedException('No refresh token provided');
     }
 
-    const result = await this.authService.refreshTokens(
-      refreshToken,
-      req.headers['user-agent'] ?? 'unknown',
-      req.ip ?? 'unknown',
-    );
+    try {
+      const result = await this.authService.refreshTokens(
+        refreshToken,
+        req.headers['user-agent'] ?? 'unknown',
+        req.ip ?? 'unknown',
+      );
 
-    this.setRefreshCookie(res, result._refreshToken);
-    return { accessToken: result.accessToken, user: result.user };
+      this.setRefreshCookie(res, result._refreshToken);
+      return { accessToken: result.accessToken, user: result.user };
+    } catch (error) {
+      // The cookie is dead either way — don't leave the client replaying it.
+      this.clearRefreshCookie(res);
+      throw error;
+    }
   }
 
   // ─── Logout ─────────────────────────────────────────────
@@ -169,31 +122,16 @@ export class AuthController {
     return { message: 'Logged out successfully' };
   }
 
-  // ─── Password Reset ────────────────────────────────────
-
-  @Public()
-  @Post('forgot-password')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Request password reset email' })
-  async forgotPassword(@Body() dto: ForgotPasswordDto) {
-    return this.authService.forgotPassword(dto.email);
-  }
-
-  @Public()
-  @Post('reset-password')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Reset password with token' })
-  async resetPassword(@Body() dto: ResetPasswordDto) {
-    return this.authService.resetPassword(dto);
-  }
-
   // ─── Sessions ───────────────────────────────────────────
 
   @Get('sessions')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'List all active sessions' })
-  async getSessions(@CurrentUser('id') userId: string) {
-    return this.sessionsService.getUserSessions(userId);
+  async getSessions(
+    @CurrentUser('id') userId: string,
+    @CurrentUser('sessionId') currentSessionId: string,
+  ) {
+    return this.authService.listSessions(userId, currentSessionId);
   }
 
   @Delete('sessions/:id')
@@ -203,7 +141,7 @@ export class AuthController {
     @Param('id') sessionId: string,
     @CurrentUser('id') userId: string,
   ) {
-    await this.sessionsService.revokeSessionForUser(sessionId, userId);
+    await this.authService.revokeSessionForUser(sessionId, userId);
     return { message: 'Session revoked' };
   }
 
@@ -214,10 +152,7 @@ export class AuthController {
     @CurrentUser('id') userId: string,
     @CurrentUser('sessionId') currentSessionId: string,
   ) {
-    await this.sessionsService.revokeAllSessionsExcept(
-      userId,
-      currentSessionId,
-    );
+    await this.authService.revokeOtherSessions(userId, currentSessionId);
     return { message: 'All other sessions revoked' };
   }
 
@@ -237,8 +172,8 @@ export class AuthController {
       httpOnly: true,
       secure: this.configService.get<string>('NODE_ENV') === 'production',
       sameSite: 'strict',
-      path: '/api/v1/auth',
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      path: REFRESH_COOKIE_PATH,
+      maxAge: REFRESH_COOKIE_MAX_AGE_MS,
     });
   }
 
@@ -247,7 +182,7 @@ export class AuthController {
       httpOnly: true,
       secure: this.configService.get<string>('NODE_ENV') === 'production',
       sameSite: 'strict',
-      path: '/api/v1/auth',
+      path: REFRESH_COOKIE_PATH,
     });
   }
 }
