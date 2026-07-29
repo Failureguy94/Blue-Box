@@ -1,9 +1,35 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
+import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../../generated/prisma/client.js';
 
+/**
+ * Prisma 7 removed the bundled Rust query engine. The client now runs on the
+ * query compiler and requires an explicit driver adapter, so the connection
+ * string is supplied here at runtime rather than by the `datasource` block.
+ * The URL in `prisma.config.ts` is only read by the Prisma CLI (generate, migrate).
+ */
 @Injectable()
-export class PrismaService extends PrismaClient implements OnModuleInit {
+export class PrismaService
+  extends PrismaClient
+  implements OnModuleInit, OnModuleDestroy
+{
+  constructor() {
+    const connectionString = process.env.DATABASE_URL;
+
+    if (!connectionString) {
+      throw new Error(
+        'DATABASE_URL is not set. PrismaService cannot build a driver adapter without it.',
+      );
+    }
+
+    super({ adapter: new PrismaPg({ connectionString }) });
+  }
+
   async onModuleInit() {
     await this.$connect();
+  }
+
+  async onModuleDestroy() {
+    await this.$disconnect();
   }
 }
