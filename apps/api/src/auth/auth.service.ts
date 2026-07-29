@@ -2,34 +2,43 @@ import {
   Injectable,
   UnauthorizedException,
   ConflictException,
-  BadRequestException,
+  ForbiddenException,
   Logger,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import * as bcrypt from 'bcrypt';
+import * as argon2 from 'argon2';
 import { v4 as uuidv4 } from 'uuid';
-import { randomBytes, createHash, timingSafeEqual } from 'crypto';
+import { createHash, timingSafeEqual } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
-import {
-  RegisterDto,
-  LoginDto,
-  VerifyEmailDto,
-  ResetPasswordDto,
-} from './dto/index.js';
+import { RegisterDto, LoginDto } from './dto/index.js';
 import {
   JwtPayload,
   RefreshTokenPayload,
   TokenResponse,
 } from './interfaces/index.js';
-import { SessionsService } from '../sessions/sessions.service.js';
 
-const BCRYPT_ROUNDS = 12;
-const OTP_EXPIRY_MINUTES = 10;
-const RESET_TOKEN_EXPIRY_HOURS = 1;
+/** Fields safe to return to the client. Never includes passwordHash. */
+const PUBLIC_USER_SELECT = {
+  id: true,
+  email: true,
+  displayName: true,
+  avatarUrl: true,
+  role: true,
+  status: true,
+} as const;
 
 // Helper type to access Prisma model delegates via casting
 type PrismaDelegate = any;
+
+export interface SessionSummary {
+  sessionId: string;
+  deviceInfo: string;
+  ipAddress: string;
+  createdAt: Date;
+  expiresAt: Date;
+  current: boolean;
+}
 
 @Injectable()
 export class AuthService {
@@ -39,7 +48,6 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
-    private readonly sessionsService: SessionsService,
   ) {}
 
   /** Prisma accessor — casts to access model delegates */
@@ -49,95 +57,39 @@ export class AuthService {
 
   // ─── Registration ───────────────────────────────────────
 
-  async register(dto: RegisterDto): Promise<{ message: string }> {
+  /**
+   * Phase 1 has no email verification, so the account is created ACTIVE and
+   * the caller is logged in immediately. When verification lands, this should
+   * create the user as PENDING_VERIFICATION and stop issuing tokens here.
+   */
+  async register(
+    dto: RegisterDto,
+    deviceInfo: string,
+    ipAddress: string,
+  ): Promise<TokenResponse & { _refreshToken: string }> {
     const existing = await this.db.user.findUnique({
       where: { email: dto.email },
+      select: { id: true },
     });
 
     if (existing) {
       throw new ConflictException('Email already registered');
     }
 
-    const passwordHash = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
+    const passwordHash = await argon2.hash(dto.password);
 
     const user = await this.db.user.create({
       data: {
         email: dto.email,
         passwordHash,
         displayName: dto.displayName,
+        authProviders: ['EMAIL'],
+        status: 'ACTIVE',
       },
+      select: PUBLIC_USER_SELECT,
     });
 
-    // Generate and store OTP
-    const otp = this.generateOtp();
-    const otpHash = this.hashToken(otp);
-
-    await this.db.emailVerification.create({
-      data: {
-        userId: user.id,
-        otpHash,
-        expiresAt: new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000),
-      },
-    });
-
-    // TODO: Send OTP via email service
-    this.logger.log(`[DEV] OTP for ${dto.email}: ${otp}`);
-
-    return { message: 'Verification email sent' };
-  }
-
-  // ─── Email Verification ─────────────────────────────────
-
-  async verifyEmail(
-    dto: VerifyEmailDto,
-    deviceInfo: string,
-    ipAddress: string,
-  ): Promise<TokenResponse & { _refreshToken: string }> {
-    const user = await this.db.user.findUnique({
-      where: { email: dto.email },
-    });
-
-    if (!user) {
-      throw new BadRequestException('Invalid verification request');
-    }
-
-    const verification = await this.db.emailVerification.findFirst({
-      where: {
-        userId: user.id,
-        expiresAt: { gt: new Date() },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    if (!verification) {
-      throw new BadRequestException('OTP expired or not found');
-    }
-
-    // Timing-safe comparison to prevent timing attacks
-    const otpHash = this.hashToken(dto.otp);
-    const isValid = this.timingSafeCompare(otpHash, verification.otpHash);
-
-    if (!isValid) {
-      throw new BadRequestException('Invalid OTP');
-    }
-
-    // Activate user and clean up
-    await this.db.$transaction([
-      this.db.user.update({
-        where: { id: user.id },
-        data: { status: 'ACTIVE' },
-      }),
-      this.db.emailVerification.deleteMany({
-        where: { userId: user.id },
-      }),
-    ]);
-
-    return this.createSessionAndTokens(
-      user.id,
-      user.role,
-      deviceInfo,
-      ipAddress,
-    );
+    return this.issueTokens(user, deviceInfo, ipAddress);
   }
 
   // ─── Login ──────────────────────────────────────────────
@@ -147,14 +99,19 @@ export class AuthService {
     deviceInfo: string,
     ipAddress: string,
   ): Promise<TokenResponse & { _refreshToken: string }> {
-    // Generic message prevents email enumeration
+    // One generic message for every credential failure — prevents email enumeration
     const genericError = 'Invalid credentials';
 
     const user = await this.db.user.findUnique({
       where: { email: dto.email },
+      select: { ...PUBLIC_USER_SELECT, passwordHash: true },
     });
 
     if (!user || !user.passwordHash) {
+      throw new UnauthorizedException(genericError);
+    }
+
+    if (!(await this.verifyPassword(user.passwordHash, dto.password))) {
       throw new UnauthorizedException(genericError);
     }
 
@@ -162,80 +119,12 @@ export class AuthService {
       throw new UnauthorizedException('Account is not active');
     }
 
-    const isPasswordValid = await bcrypt.compare(
-      dto.password,
-      user.passwordHash,
-    );
-
-    if (!isPasswordValid) {
-      throw new UnauthorizedException(genericError);
-    }
-
-    return this.createSessionAndTokens(
-      user.id,
-      user.role,
-      deviceInfo,
-      ipAddress,
-    );
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { passwordHash: _passwordHash, ...publicUser } = user;
+    return this.issueTokens(publicUser, deviceInfo, ipAddress);
   }
 
-  // ─── Google OAuth ───────────────────────────────────────
-
-  async googleLogin(
-    googleUser: {
-      googleId: string;
-      email: string;
-      displayName: string;
-      avatarUrl: string | null;
-    },
-    deviceInfo: string,
-    ipAddress: string,
-  ): Promise<TokenResponse & { _refreshToken: string }> {
-    let user = await this.db.user.findUnique({
-      where: { googleId: googleUser.googleId },
-    });
-
-    if (!user) {
-      // Check if email already exists (link accounts)
-      user = await this.db.user.findUnique({
-        where: { email: googleUser.email },
-      });
-
-      if (user) {
-        // Link Google to existing account
-        user = await this.db.user.update({
-          where: { id: user.id },
-          data: {
-            googleId: googleUser.googleId,
-            avatarUrl: user.avatarUrl ?? googleUser.avatarUrl,
-            authProviders: { push: 'GOOGLE' },
-            status: 'ACTIVE',
-          },
-        });
-      } else {
-        // Create new user
-        user = await this.db.user.create({
-          data: {
-            email: googleUser.email,
-            displayName: googleUser.displayName,
-            avatarUrl: googleUser.avatarUrl,
-            googleId: googleUser.googleId,
-            authProviders: ['GOOGLE'],
-            status: 'ACTIVE',
-          },
-        });
-      }
-    }
-
-    return this.createSessionAndTokens(
-      user.id,
-      user.role,
-      deviceInfo,
-      ipAddress,
-    );
-  }
-
-  // ─── Token Refresh ──────────────────────────────────────
+  // ─── Token Refresh (rotation + reuse detection) ─────────
 
   async refreshTokens(
     refreshToken: string,
@@ -252,140 +141,156 @@ export class AuthService {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    // Validate session exists in Redis
-    const session = await this.sessionsService.getSession(payload.sessionId);
-
-    if (!session) {
-      throw new UnauthorizedException('Session expired');
-    }
-
-    // Check token family for reuse detection
-    const isValid = await this.sessionsService.validateRefreshToken(
-      payload.sessionId,
-      refreshToken,
-    );
-
-    if (!isValid) {
-      this.logger.warn(
-        `Refresh token reuse detected for user ${payload.sub}, revoking all sessions`,
-      );
-      await this.sessionsService.revokeAllSessions(payload.sub);
-      throw new UnauthorizedException(
-        'Token reuse detected — all sessions revoked',
-      );
-    }
-
-    // Rotate: issue new tokens, invalidate old refresh token
-    const user = await this.db.user.findUnique({
-      where: { id: payload.sub },
-      select: {
-        id: true,
-        email: true,
-        displayName: true,
-        avatarUrl: true,
-        role: true,
-      },
+    const stored = await this.db.refreshToken.findUnique({
+      where: { id: payload.jti },
     });
 
-    if (!user) {
-      throw new UnauthorizedException('User not found');
+    if (!stored) {
+      throw new UnauthorizedException('Invalid refresh token');
     }
 
-    return this.createSessionAndTokens(
-      user.id,
-      user.role,
+    if (stored.revokedAt) {
+      // `replacedById` set means this token was superseded by a rotation and is
+      // now being presented again — a genuine replay, so the whole lineage dies.
+      // Revoked with no replacement means the session was ended deliberately
+      // (logout or an explicit revoke); that is not an attack, and treating it
+      // as one would raise a false alarm every time a client races a logout.
+      if (stored.replacedById) {
+        this.logger.warn(
+          `Refresh token reuse detected for user ${stored.userId}; revoking family ${stored.family}`,
+        );
+        await this.revokeFamily(stored.family);
+        throw new UnauthorizedException(
+          'Token reuse detected — all sessions revoked',
+        );
+      }
+
+      throw new UnauthorizedException('Session has been revoked');
+    }
+
+    if (stored.expiresAt.getTime() <= Date.now()) {
+      await this.revokeToken(stored.id);
+      throw new UnauthorizedException('Refresh token expired');
+    }
+
+    if (
+      !this.timingSafeCompare(this.hashToken(refreshToken), stored.tokenHash)
+    ) {
+      await this.revokeFamily(stored.family);
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    const user = await this.db.user.findUnique({
+      where: { id: stored.userId },
+      select: PUBLIC_USER_SELECT,
+    });
+
+    if (!user || user.status !== 'ACTIVE') {
+      await this.revokeFamily(stored.family);
+      throw new UnauthorizedException('User not found or inactive');
+    }
+
+    return this.issueTokens(
+      user,
       deviceInfo,
       ipAddress,
-      payload.sessionId,
+      stored.family,
+      stored.id,
     );
-  }
-
-  // ─── Password Reset ────────────────────────────────────
-
-  async forgotPassword(email: string): Promise<{ message: string }> {
-    const user = await this.db.user.findUnique({
-      where: { email },
-    });
-
-    if (user) {
-      const token = randomBytes(32).toString('hex');
-      const tokenHash = this.hashToken(token);
-
-      await this.db.passwordReset.create({
-        data: {
-          userId: user.id,
-          tokenHash,
-          expiresAt: new Date(
-            Date.now() + RESET_TOKEN_EXPIRY_HOURS * 60 * 60 * 1000,
-          ),
-        },
-      });
-
-      // TODO: Send reset email with token
-      this.logger.log(`[DEV] Reset token for ${email}: ${token}`);
-    }
-
-    return {
-      message:
-        'If an account with that email exists, a reset link has been sent',
-    };
-  }
-
-  async resetPassword(dto: ResetPasswordDto): Promise<{ message: string }> {
-    const tokenHash = this.hashToken(dto.token);
-
-    const resetRecord = await this.db.passwordReset.findFirst({
-      where: {
-        tokenHash,
-        expiresAt: { gt: new Date() },
-      },
-    });
-
-    if (!resetRecord) {
-      throw new BadRequestException('Invalid or expired reset token');
-    }
-
-    const newPasswordHash = await bcrypt.hash(dto.newPassword, BCRYPT_ROUNDS);
-
-    await this.db.$transaction([
-      this.db.user.update({
-        where: { id: resetRecord.userId },
-        data: { passwordHash: newPasswordHash },
-      }),
-      this.db.passwordReset.deleteMany({
-        where: { userId: resetRecord.userId },
-      }),
-    ]);
-
-    // Force re-login on all devices
-    await this.sessionsService.revokeAllSessions(resetRecord.userId);
-
-    return { message: 'Password reset successful' };
   }
 
   // ─── Logout ─────────────────────────────────────────────
 
-  async logout(sessionId: string): Promise<void> {
-    await this.sessionsService.revokeSession(sessionId);
+  /**
+   * Revokes every refresh token minted from this login. Idempotent — logging
+   * out twice is not an error. The current access token stays valid until it
+   * expires; that is inherent to stateless JWTs and bounded by the 15m TTL.
+   */
+  async logout(family: string): Promise<void> {
+    await this.revokeFamily(family);
+  }
+
+  // ─── Session Management ─────────────────────────────────
+
+  /** One entry per active login (family), derived from the newest live token. */
+  async listSessions(
+    userId: string,
+    currentFamily: string,
+  ): Promise<SessionSummary[]> {
+    const tokens = await this.db.refreshToken.findMany({
+      where: {
+        userId,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const byFamily = new Map<string, SessionSummary>();
+
+    for (const token of tokens) {
+      if (byFamily.has(token.family)) continue;
+      byFamily.set(token.family, {
+        sessionId: token.family,
+        deviceInfo: token.deviceInfo,
+        ipAddress: token.ipAddress,
+        createdAt: token.createdAt,
+        expiresAt: token.expiresAt,
+        current: token.family === currentFamily,
+      });
+    }
+
+    return Array.from(byFamily.values());
+  }
+
+  async revokeSessionForUser(family: string, userId: string): Promise<void> {
+    const owned = await this.db.refreshToken.findFirst({
+      where: { family, userId },
+      select: { id: true },
+    });
+
+    if (!owned) {
+      throw new ForbiddenException('Cannot revoke this session');
+    }
+
+    await this.revokeFamily(family);
+  }
+
+  async revokeOtherSessions(
+    userId: string,
+    currentFamily: string,
+  ): Promise<void> {
+    await this.db.refreshToken.updateMany({
+      where: {
+        userId,
+        family: { not: currentFamily },
+        revokedAt: null,
+      },
+      data: { revokedAt: new Date() },
+    });
   }
 
   // ─── Helpers ────────────────────────────────────────────
 
-  private async createSessionAndTokens(
-    userId: string,
-    role: string,
+  /**
+   * Mints an access token plus a fresh refresh token row. Passing
+   * `existingFamily`/`rotatedFromId` performs a rotation: the new row joins the
+   * same family and the old row is revoked and linked to it in one transaction.
+   */
+  private async issueTokens(
+    user: TokenResponse['user'],
     deviceInfo: string,
     ipAddress: string,
-    existingSessionId?: string,
+    existingFamily?: string,
+    rotatedFromId?: string,
   ): Promise<TokenResponse & { _refreshToken: string }> {
-    const sessionId = existingSessionId ?? uuidv4();
-    const tokenFamily = uuidv4();
+    const family = existingFamily ?? uuidv4();
+    const tokenId = uuidv4();
 
-    // Build tokens
     const accessPayload: JwtPayload = {
-      sub: userId,
-      role,
-      sessionId,
+      sub: user.id,
+      role: user.role,
+      sessionId: family,
     };
 
     const accessToken = this.jwtService.sign(
@@ -400,9 +305,9 @@ export class AuthService {
     );
 
     const refreshPayload: RefreshTokenPayload = {
-      sub: userId,
-      sessionId,
-      tokenFamily,
+      sub: user.id,
+      jti: tokenId,
+      family,
     };
 
     const refreshToken = this.jwtService.sign(
@@ -411,43 +316,74 @@ export class AuthService {
         secret: this.configService.getOrThrow<string>('JWT_REFRESH_SECRET'),
         expiresIn: this.configService.get<string>(
           'JWT_REFRESH_EXPIRY',
-          '7d',
+          '30d',
         ) as any,
       },
     );
 
-    // Store session in Redis
-    await this.sessionsService.createSession({
-      sessionId,
-      userId,
-      deviceInfo,
-      ipAddress,
-      tokenFamily,
-      refreshToken,
-    });
-
-    const user = await this.db.user.findUniqueOrThrow({
-      where: { id: userId },
-      select: {
-        id: true,
-        email: true,
-        displayName: true,
-        avatarUrl: true,
-        role: true,
+    const createToken = this.db.refreshToken.create({
+      data: {
+        id: tokenId,
+        userId: user.id,
+        // Only the digest is persisted — the token itself never touches the DB.
+        tokenHash: this.hashToken(refreshToken),
+        family,
+        deviceInfo,
+        ipAddress,
+        expiresAt: this.refreshTokenExpiry(refreshToken),
       },
     });
 
-    return {
-      accessToken,
-      user,
-      _refreshToken: refreshToken,
-    };
+    if (rotatedFromId) {
+      await this.db.$transaction([
+        createToken,
+        this.db.refreshToken.update({
+          where: { id: rotatedFromId },
+          data: { revokedAt: new Date(), replacedById: tokenId },
+        }),
+      ]);
+    } else {
+      await createToken;
+    }
+
+    return { accessToken, user, _refreshToken: refreshToken };
   }
 
-  private generateOtp(): string {
-    const bytes = randomBytes(3);
-    const num = parseInt(bytes.toString('hex'), 16) % 1000000;
-    return num.toString().padStart(6, '0');
+  private async revokeFamily(family: string): Promise<void> {
+    await this.db.refreshToken.updateMany({
+      where: { family, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+
+  private async revokeToken(id: string): Promise<void> {
+    await this.db.refreshToken.updateMany({
+      where: { id, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+
+  /**
+   * argon2.verify throws (rather than returning false) on a malformed digest,
+   * which is what pre-argon2 rows look like. Treat that as a failed login.
+   */
+  private async verifyPassword(hash: string, password: string) {
+    try {
+      return await argon2.verify(hash, password);
+    } catch {
+      return false;
+    }
+  }
+
+  /** Reads `exp` off the signed token so the row cannot drift from the JWT. */
+  private refreshTokenExpiry(refreshToken: string): Date {
+    const decoded = this.jwtService.decode(refreshToken);
+
+    if (!decoded?.exp) {
+      throw new Error('Refresh token was signed without an expiry claim');
+    }
+
+    return new Date(decoded.exp * 1000);
   }
 
   private hashToken(token: string): string {
