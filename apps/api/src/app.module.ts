@@ -12,12 +12,17 @@ import { StudyModule } from './study/study.module';
 import { ReportsModule } from './reports/reports.module';
 import { WebsocketModule } from './websocket/websocket.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { envValidationSchema } from './config/env.validation';
+// MailModule and TurnstileModule are Phase 2+. Their services call
+// ConfigService.getOrThrow() in their constructors, so registering them here
+// would make RESEND_API_KEY / TURNSTILE_SECRET_KEY boot-critical again.
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: '.env',
+      validationSchema: envValidationSchema,
     }),
     ThrottlerModule.forRoot([
       {
