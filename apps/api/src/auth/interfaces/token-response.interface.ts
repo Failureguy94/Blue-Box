@@ -6,5 +6,6 @@ export interface TokenResponse {
     displayName: string;
     avatarUrl: string | null;
     role: string;
+    status: string;
   };
 }
