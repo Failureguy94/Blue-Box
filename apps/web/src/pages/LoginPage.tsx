@@ -20,6 +20,25 @@ export default function LoginPage() {
       await login(email, password);
       navigate("/dashboard");
     } catch (err) {
+      // #region agent log
+      fetch("http://127.0.0.1:7936/ingest/3a2c6109-a6e6-4379-ba65-4b4b9d583acf", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Debug-Session-Id": "a8f14c" },
+        body: JSON.stringify({
+          sessionId: "a8f14c",
+          runId: "pre-fix",
+          hypothesisId: "D",
+          location: "LoginPage.tsx:handleSubmit",
+          message: "login catch",
+          data: {
+            errName: err instanceof Error ? err.name : typeof err,
+            errMessage: err instanceof Error ? err.message.slice(0, 250) : String(err).slice(0, 250),
+            apiUrl: API_URL
+          },
+          timestamp: Date.now()
+        })
+      }).catch(() => {});
+      // #endregion
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {
       setBusy(false);
@@ -55,15 +74,6 @@ export default function LoginPage() {
           {error && <p className="error-text">{error}</p>}
           <button type="submit" disabled={busy}>
             {busy ? "Logging in…" : "Log in"}
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              window.location.href = `${API_URL}/auth/google`;
-            }}
-          >
-            Continue with Google
           </button>
         </form>
         <p className="muted" style={{ marginTop: "1rem" }}>
