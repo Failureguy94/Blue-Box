@@ -85,12 +85,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [handleAuthResult]
   );
 
-  const register = useCallback(async (email: string, password: string, displayName: string) => {
-    await api("/auth/register", {
-      method: "POST",
-      body: { email, password, displayName }
-    });
-  }, []);
+  const register = useCallback(
+    async (email: string, password: string, displayName: string) => {
+      const result = await api<{ accessToken: string; user: AuthUser }>("/auth/register", {
+        method: "POST",
+        body: { email, password, displayName }
+      });
+      await handleAuthResult(result);
+    },
+    [handleAuthResult]
+  );
 
   const verifyEmail = useCallback(
     async (email: string, otp: string) => {
