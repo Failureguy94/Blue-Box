@@ -10,6 +10,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { v4 as uuidv4 } from 'uuid';
 import { createHash, timingSafeEqual } from 'crypto';
+import { appendFileSync } from 'fs';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RegisterDto, LoginDto } from './dto/index.js';
 import {
@@ -102,26 +103,81 @@ export class AuthService {
     // One generic message for every credential failure — prevents email enumeration
     const genericError = 'Invalid credentials';
 
-    const user = await this.db.user.findUnique({
-      where: { email: dto.email },
-      select: { ...PUBLIC_USER_SELECT, passwordHash: true },
-    });
+    // #region agent log
+    const dbg = (
+      hypothesisId: string,
+      message: string,
+      data: Record<string, unknown>,
+    ) => {
+      try {
+        appendFileSync(
+          '/home/sarthak/Blue-Box/.cursor/debug-a8f14c.log',
+          JSON.stringify({
+            sessionId: 'a8f14c',
+            runId: 'pre-fix',
+            hypothesisId,
+            location: 'auth.service.ts:login',
+            message,
+            data,
+            timestamp: Date.now(),
+          }) + '\n',
+        );
+      } catch {
+        /* ignore debug I/O */
+      }
+    };
+    // #endregion
 
-    if (!user || !user.passwordHash) {
-      throw new UnauthorizedException(genericError);
+    try {
+      const user = await this.db.user.findUnique({
+        where: { email: dto.email },
+        select: { ...PUBLIC_USER_SELECT, passwordHash: true },
+      });
+
+      // #region agent log
+      dbg('C', 'user lookup', {
+        found: Boolean(user),
+        hasPassword: Boolean(user?.passwordHash),
+        status: user?.status ?? null,
+        emailLen: dto.email?.length ?? 0,
+      });
+      // #endregion
+
+      if (!user || !user.passwordHash) {
+        throw new UnauthorizedException(genericError);
+      }
+
+      if (!(await this.verifyPassword(user.passwordHash, dto.password))) {
+        // #region agent log
+        dbg('C', 'password verify failed', { status: user.status });
+        // #endregion
+        throw new UnauthorizedException(genericError);
+      }
+
+      if (user.status !== 'ACTIVE') {
+        // #region agent log
+        dbg('C', 'inactive account', { status: user.status });
+        // #endregion
+        throw new UnauthorizedException('Account is not active');
+      }
+
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { passwordHash: _passwordHash, ...publicUser } = user;
+      const tokens = await this.issueTokens(publicUser, deviceInfo, ipAddress);
+      // #region agent log
+      dbg('B', 'issueTokens ok', { hasAccess: Boolean(tokens.accessToken) });
+      // #endregion
+      return tokens;
+    } catch (error) {
+      // #region agent log
+      dbg('B', 'login threw', {
+        name: (error as Error)?.name,
+        status: (error as { status?: number })?.status ?? null,
+        msg: String((error as Error)?.message ?? error).slice(0, 250),
+      });
+      // #endregion
+      throw error;
     }
-
-    if (!(await this.verifyPassword(user.passwordHash, dto.password))) {
-      throw new UnauthorizedException(genericError);
-    }
-
-    if (user.status !== 'ACTIVE') {
-      throw new UnauthorizedException('Account is not active');
-    }
-
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { passwordHash: _passwordHash, ...publicUser } = user;
-    return this.issueTokens(publicUser, deviceInfo, ipAddress);
   }
 
   // ─── Token Refresh (rotation + reuse detection) ─────────
