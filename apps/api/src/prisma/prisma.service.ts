@@ -1,4 +1,5 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { appendFileSync } from 'fs';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../../generated/prisma/client.js';
 
@@ -26,7 +27,43 @@ export class PrismaService
   }
 
   async onModuleInit() {
-    await this.$connect();
+    try {
+      await this.$connect();
+      // #region agent log
+      appendFileSync(
+        '/home/sarthak/Blue-Box/.cursor/debug-a8f14c.log',
+        JSON.stringify({
+          sessionId: 'a8f14c',
+          runId: 'pre-fix',
+          hypothesisId: 'B',
+          location: 'prisma.service.ts:onModuleInit',
+          message: 'prisma $connect succeeded',
+          data: { ok: true, hasDatabaseUrl: Boolean(process.env.DATABASE_URL) },
+          timestamp: Date.now(),
+        }) + '\n',
+      );
+      // #endregion
+    } catch (error) {
+      // #region agent log
+      appendFileSync(
+        '/home/sarthak/Blue-Box/.cursor/debug-a8f14c.log',
+        JSON.stringify({
+          sessionId: 'a8f14c',
+          runId: 'pre-fix',
+          hypothesisId: 'B',
+          location: 'prisma.service.ts:onModuleInit',
+          message: 'prisma $connect failed',
+          data: {
+            ok: false,
+            name: (error as Error)?.name,
+            err: String((error as Error)?.message ?? error).slice(0, 300),
+          },
+          timestamp: Date.now(),
+        }) + '\n',
+      );
+      // #endregion
+      throw error;
+    }
   }
 
   async onModuleDestroy() {
