@@ -7,7 +7,6 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
-import { appendFileSync } from 'fs';
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -41,37 +40,6 @@ export class AllExceptionsFilter implements ExceptionFilter {
         ? undefined
         : ((exception as Error)?.stack ?? String(exception)),
     );
-
-    // #region agent log
-    try {
-      appendFileSync(
-        '/home/sarthak/Blue-Box/.cursor/debug-a8f14c.log',
-        JSON.stringify({
-          sessionId: 'a8f14c',
-          runId: 'pre-fix',
-          hypothesisId: 'D',
-          location: 'all-exceptions.filter.ts:catch',
-          message: 'exception filter',
-          data: {
-            status,
-            method: request.method,
-            url: request.url,
-            messageType: typeof message,
-            messageIsObject: Array.isArray(message)
-              ? false
-              : typeof message === 'object' && message !== null,
-            clientMessagePreview: JSON.stringify(message).slice(0, 250),
-            runId: 'post-fix',
-            isHttpException: exception instanceof HttpException,
-            errName: (exception as Error)?.name,
-          },
-          timestamp: Date.now(),
-        }) + '\n',
-      );
-    } catch {
-      /* ignore debug I/O */
-    }
-    // #endregion
 
     response.status(status).json({
       statusCode: status,
