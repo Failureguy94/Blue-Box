@@ -17,6 +17,9 @@ const REVEAL_ELIGIBLE_DAYS = 30;
 /** Minimum compatibility score (0–100) required to form a pact. */
 const MIN_MATCH_SCORE = 40;
 
+/** Thrown inside the pact transaction to roll it back when a race is lost. */
+class MatchClaimLostError extends Error {}
+
 interface Candidate {
   entryId: string;
   userId: string;
@@ -227,31 +230,43 @@ export class MatchingService {
       Date.now() + REVEAL_ELIGIBLE_DAYS * 86_400_000,
     );
 
-    const [pact] = await this.db.$transaction([
-      this.db.pact.create({
-        data: {
-          userAId: a.userId,
-          userBId: b.userId,
-          revealEligibleAt,
-        },
-      }),
-      this.db.matchQueueEntry.update({
-        where: { id: a.entryId },
-        data: { status: 'MATCHED' },
-      }),
-      this.db.matchQueueEntry.update({
-        where: { id: b.entryId },
-        data: { status: 'MATCHED' },
-      }),
-    ]);
+    // Two users polling at the same moment can both pick the same waiting
+    // candidate. Claiming both queue entries with a WAITING precondition makes
+    // the second transaction see count < 2 (Postgres re-checks the WHERE after
+    // the first commit) and roll back instead of creating a second pact.
+    let pact: { id: string };
+    try {
+      pact = await this.db.$transaction(async (tx: PrismaDelegate) => {
+        const claimed = await tx.matchQueueEntry.updateMany({
+          where: { id: { in: [a.entryId, b.entryId] }, status: 'WAITING' },
+          data: { status: 'MATCHED' },
+        });
+        if (claimed.count !== 2) {
+          throw new MatchClaimLostError();
+        }
 
-    await this.db.pactEvent.create({
-      data: {
-        pactId: pact.id,
-        type: 'PACT_CREATED',
-        metadata: { matchScore: score },
-      },
-    });
+        const created = await tx.pact.create({
+          data: {
+            userAId: a.userId,
+            userBId: b.userId,
+            revealEligibleAt,
+          },
+        });
+
+        await tx.pactEvent.create({
+          data: {
+            pactId: created.id,
+            type: 'PACT_CREATED',
+            metadata: { matchScore: score },
+          },
+        });
+
+        return created;
+      });
+    } catch (error) {
+      if (error instanceof MatchClaimLostError) return null;
+      throw error;
+    }
 
     this.logger.log(
       `Pact ${pact.id} created (score ${score}) between ${a.userId} and ${b.userId}`,
