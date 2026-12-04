@@ -50,7 +50,7 @@ export class ApiError extends Error {
   }
 }
 
-async function refreshAccessToken(): Promise<boolean> {
+async function doRefresh(): Promise<boolean> {
   try {
     const res = await fetch(`${API_URL}/auth/refresh`, {
       method: "POST",
@@ -66,14 +66,39 @@ async function refreshAccessToken(): Promise<boolean> {
   }
 }
 
+let refreshInFlight: Promise<boolean> | null = null;
+
+/**
+ * Single-flight refresh. The refresh cookie is rotated on every use and the
+ * API treats a second use of a rotated token as theft (it revokes the whole
+ * session). Pages fire several requests at once, so when the access token
+ * expires they all 401 together — without this, each would call /auth/refresh
+ * with the same cookie and the user would be logged out.
+ */
+function refreshAccessToken(): Promise<boolean> {
+  refreshInFlight ??= doRefresh().finally(() => {
+    refreshInFlight = null;
+  });
+  return refreshInFlight;
+}
+
+/** Restores a session from the refresh cookie (shares any in-flight refresh). */
+export function refreshSession(): Promise<boolean> {
+  return refreshAccessToken();
+}
+
+/** 401s from these mean bad credentials / no session, not an expired token. */
+const NO_REFRESH_PATHS = ["/auth/login", "/auth/register", "/auth/refresh"];
+
 export async function api<T = unknown>(
   path: string,
   options: { method?: string; body?: unknown } = {},
   retry = true
 ): Promise<T> {
+  const sentToken = accessToken;
   const headers: Record<string, string> = {};
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
-  if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
+  if (sentToken) headers["Authorization"] = `Bearer ${sentToken}`;
 
   const res = await fetch(`${API_URL}${path}`, {
     method: options.method ?? "GET",
@@ -82,14 +107,29 @@ export async function api<T = unknown>(
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined
   });
 
-  if (res.status === 401 && retry) {
-    const refreshed = await refreshAccessToken();
-    if (refreshed) return api<T>(path, options, false);
+  if (res.status === 401 && retry && !NO_REFRESH_PATHS.includes(path)) {
+    // Another tab may already have refreshed (the token is shared through
+    // localStorage); reuse its token instead of spending the rotated cookie.
+    const stored = localStorage.getItem("bb_access_token");
+    if (stored && stored !== sentToken) {
+      accessToken = stored;
+      return api<T>(path, options, false);
+    }
+    if (await refreshAccessToken()) return api<T>(path, options, false);
     setAccessToken(null);
   }
 
   const text = await res.text();
-  const body: unknown = text ? JSON.parse(text) : null;
+  let body: unknown = null;
+  if (text) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      // Non-JSON (e.g. a proxy's HTML error page) — surface a generic error
+      // rather than a JSON SyntaxError.
+      if (res.ok) return text as T;
+    }
+  }
 
   if (!res.ok) throw new ApiError(res.status, body);
   return body as T;

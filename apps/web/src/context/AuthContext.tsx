@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react";
-import { api, setAccessToken, getAccessToken } from "../lib/api";
+import { api, setAccessToken, getAccessToken, refreshSession } from "../lib/api";
 import { connectSocket, disconnectSocket } from "../lib/socket";
 import type { AuthUser, Profile } from "../lib/types";
 
@@ -49,18 +49,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (getAccessToken()) {
       void bootstrapUser();
     } else {
-      // Try a cookie-based refresh once on load
-      void api<{ accessToken: string | null }>("/auth/refresh", {
-        method: "POST"
-      })
-        .then((res) => {
-          if (res.accessToken) {
-            setAccessToken(res.accessToken);
-            return bootstrapUser();
-          }
-          setLoading(false);
-        })
-        .catch(() => setLoading(false));
+      // Try a cookie-based refresh once on load. Goes through the shared
+      // single-flight refresh: StrictMode runs this effect twice in dev, and two
+      // uses of the same refresh cookie revoke the session.
+      void refreshSession().then((ok) => (ok ? bootstrapUser() : setLoading(false)));
     }
   }, [bootstrapUser]);
 
