@@ -8,7 +8,6 @@ import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { MatchingModule } from './matching/matching.module';
 import { PactsModule } from './pacts/pacts.module';
-import { SessionsModule } from './sessions/sessions.module';
 import { StudyModule } from './study/study.module';
 import { ReportsModule } from './reports/reports.module';
 import { WebsocketModule } from './websocket/websocket.module';
@@ -17,6 +16,9 @@ import { envValidationSchema } from './config/env.validation';
 // MailModule and TurnstileModule are Phase 2+. Their services call
 // ConfigService.getOrThrow() in their constructors, so registering them here
 // would make RESEND_API_KEY / TURNSTILE_SECRET_KEY boot-critical again.
+// SessionsModule (Redis) is likewise unregistered: nothing consumes it since
+// refresh tokens moved to Postgres, and registering it opens a Redis
+// connection that logs errors whenever Redis is not running.
 
 @Module({
   imports: [
@@ -38,7 +40,6 @@ import { envValidationSchema } from './config/env.validation';
     UsersModule,
     MatchingModule,
     PactsModule,
-    SessionsModule,
     StudyModule,
     ReportsModule,
     WebsocketModule,
