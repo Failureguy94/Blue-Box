@@ -211,15 +211,9 @@ export class PactsService {
       update: { consent: dto.consent, decidedAt: new Date() },
     });
 
-    await this.db.pactEvent.create({
-      data: {
-        pactId: pact.id,
-        actorUserId: userId,
-        type: 'REVEAL_REQUESTED',
-        // Deliberately no consent value in metadata — a decline must stay private
-        metadata: {},
-      },
-    });
+    // No partner-visible event is recorded for an individual decision. Even a
+    // value-free REVEAL_REQUESTED entry leaks a decline: a partner who already
+    // said yes would see this user's entry appear without a reveal following.
 
     // Reveal only when BOTH have consented
     const consents = await this.db.revealConsent.findMany({
@@ -231,10 +225,18 @@ export class PactsService {
       new Set(consents.map((c: any) => c.userId)).size === 2;
 
     if (bothConsented) {
-      await this.db.pact.update({
-        where: { id: pact.id },
+      // Conditional so two simultaneous final consents reveal (and notify) once.
+      const { count } = await this.db.pact.updateMany({
+        where: { id: pact.id, status: { in: ['ACTIVE', 'AT_RISK'] } },
         data: { status: 'REVEALED' },
       });
+      if (count === 0) {
+        const current = await this.db.pact.findUnique({
+          where: { id: pact.id },
+          select: { status: true },
+        });
+        return { revealed: current?.status === 'REVEALED' };
+      }
       await this.db.pactEvent.create({
         data: { pactId: pact.id, type: 'REVEAL_COMPLETED', metadata: {} },
       });
