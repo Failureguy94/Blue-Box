@@ -11,12 +11,18 @@ import {
   HttpStatus,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import * as express from 'express';
 import { ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service.js';
 import { RegisterDto, LoginDto } from './dto/index.js';
 import { Public, CurrentUser } from './decorators/index.js';
+
+// Credential endpoints are the brute-force target, so they get a far lower
+// per-IP budget than the app-wide default.
+const CREDENTIAL_THROTTLE = { default: { limit: 10, ttl: 60_000 } };
+const REFRESH_THROTTLE = { default: { limit: 30, ttl: 60_000 } };
 
 // Cookie configuration — extracted for consistency
 const REFRESH_COOKIE_NAME = 'bb_refresh_token';
@@ -34,6 +40,7 @@ export class AuthController {
   // ─── Registration ───────────────────────────────────────
 
   @Public()
+  @Throttle(CREDENTIAL_THROTTLE)
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Register a new account and sign in' })
@@ -55,6 +62,7 @@ export class AuthController {
   // ─── Login ──────────────────────────────────────────────
 
   @Public()
+  @Throttle(CREDENTIAL_THROTTLE)
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Login with email and password' })
@@ -76,6 +84,7 @@ export class AuthController {
   // ─── Token Refresh ──────────────────────────────────────
 
   @Public()
+  @Throttle(REFRESH_THROTTLE)
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Rotate the refresh cookie for a new access token' })

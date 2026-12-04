@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { ThrottlerModule } from '@nestjs/throttler';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
@@ -24,10 +25,13 @@ import { envValidationSchema } from './config/env.validation';
       envFilePath: '.env',
       validationSchema: envValidationSchema,
     }),
+    // Per-IP default for every route. Auth endpoints tighten this with
+    // @Throttle(). The dashboard alone fires ~6 requests per load, so the
+    // default must leave room for normal navigation.
     ThrottlerModule.forRoot([
       {
-        ttl: 60000,
-        limit: 10,
+        ttl: 60_000,
+        limit: 120,
       },
     ]),
     AuthModule,
@@ -41,6 +45,6 @@ import { envValidationSchema } from './config/env.validation';
     PrismaModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}
