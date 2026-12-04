@@ -56,13 +56,16 @@ export default function RegisterPage() {
             />
           </label>
           <label>
-            Password (min 8 characters)
+            Password (8+ characters, with upper- and lowercase letters and a number)
             <input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
               minLength={8}
+              maxLength={128}
+              pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*\d).*"
+              title="At least one lowercase letter, one uppercase letter and one number"
               autoComplete="new-password"
             />
           </label>
