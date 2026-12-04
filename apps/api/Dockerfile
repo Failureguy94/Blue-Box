@@ -39,11 +39,13 @@ COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=builder /app/apps/api/dist ./apps/api/dist
 COPY --from=builder /app/apps/api/prisma ./apps/api/prisma
+COPY --from=builder /app/apps/api/prisma.config.ts ./apps/api/
 
 WORKDIR /app/apps/api
 
 # Expose port
 EXPOSE 3000
 
-# Start application
-CMD ["npm", "run", "start:prod"]
+# Apply pending migrations, then start. migrate deploy only runs committed
+# migrations and takes an advisory lock, so concurrent starts are safe.
+CMD ["sh", "-c", "npm run db:migrate:deploy && npm run start:prod"]
