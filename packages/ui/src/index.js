@@ -1,3 +1,3 @@
 export function WelcomeMessage() {
-  return 'Welcome to Blue Box';
+  return "Welcome to Blue Box";
 }
