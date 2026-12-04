@@ -37,10 +37,14 @@ export class ReliabilityService {
         orderBy: { date: 'asc' },
         select: { date: true, status: true, studyMinutes: true },
       }),
+      // Only pacts THIS user ghosted. endReason is per-pact, so filtering on
+      // it alone would also penalise the partner who was ghosted. The ghoster
+      // is recorded as the actor of the PACT_ENDED event (StudyService).
       this.db.pact.count({
         where: {
           endReason: 'GHOSTED',
           OR: [{ userAId: userId }, { userBId: userId }],
+          events: { some: { type: 'PACT_ENDED', actorUserId: userId } },
         },
       }),
       this.db.studySession.aggregate({
