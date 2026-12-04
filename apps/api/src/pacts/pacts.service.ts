@@ -9,6 +9,7 @@ import { UsersService } from '../users/users.service.js';
 import { NotificationsService } from '../websocket/notifications.service.js';
 import { SendReactionDto, RevealConsentDto } from './dto/pact.dto.js';
 import { localDateString } from '../common/utils/date.util.js';
+import { clampLimit } from '../common/utils/pagination.util.js';
 
 type PrismaDelegate = any;
 
@@ -112,13 +113,13 @@ export class PactsService {
     );
   }
 
-  async getPactEvents(userId: string, pactId: string, limit = 50) {
+  async getPactEvents(userId: string, pactId: string, limit?: number) {
     const pact = await this.getOwnedPact(userId, pactId);
 
     return this.db.pactEvent.findMany({
       where: { pactId: pact.id },
       orderBy: { createdAt: 'desc' },
-      take: Math.min(limit, 200),
+      take: clampLimit(limit, 50, 200),
       select: {
         id: true,
         type: true,
@@ -165,13 +166,13 @@ export class PactsService {
     return reaction;
   }
 
-  async getReactions(userId: string, pactId: string, limit = 50) {
+  async getReactions(userId: string, pactId: string, limit?: number) {
     const pact = await this.getOwnedPact(userId, pactId);
 
     return this.db.reaction.findMany({
       where: { pactId: pact.id },
       orderBy: { createdAt: 'desc' },
-      take: Math.min(limit, 200),
+      take: clampLimit(limit, 50, 200),
       select: {
         id: true,
         type: true,

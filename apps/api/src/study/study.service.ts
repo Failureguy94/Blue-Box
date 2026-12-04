@@ -9,6 +9,7 @@ import { ReliabilityService } from './reliability.service.js';
 import { NotificationsService } from '../websocket/notifications.service.js';
 import { StartSessionDto, CompleteSessionDto } from './dto/study.dto.js';
 import { localDateString, shiftDateString } from '../common/utils/date.util.js';
+import { clampLimit } from '../common/utils/pagination.util.js';
 
 type PrismaDelegate = any;
 
@@ -147,11 +148,11 @@ export class StudyService {
     });
   }
 
-  getSessionHistory(userId: string, limit = 30) {
+  getSessionHistory(userId: string, limit?: number) {
     return this.db.studySession.findMany({
       where: { userId, status: { not: 'ACTIVE' } },
       orderBy: { startedAt: 'desc' },
-      take: Math.min(limit, 100),
+      take: clampLimit(limit, 30, 100),
     });
   }
 
@@ -230,7 +231,7 @@ export class StudyService {
     return { checkIn, stats };
   }
 
-  async getCheckInHistory(userId: string, limit = 60) {
+  async getCheckInHistory(userId: string, limit?: number) {
     const timezone = await this.userTimezone(userId);
     const today = localDateString(timezone);
     await this.backfillMissedDays(userId, today);
@@ -238,7 +239,7 @@ export class StudyService {
     return this.db.dailyCheckIn.findMany({
       where: { userId },
       orderBy: { date: 'desc' },
-      take: Math.min(limit, 180),
+      take: clampLimit(limit, 60, 180),
     });
   }
 
