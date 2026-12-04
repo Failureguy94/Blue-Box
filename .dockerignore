@@ -1,0 +1,15 @@
+# Keep secrets and host build state out of image layers. The Dockerfile
+# installs dependencies and generates the Prisma client inside the image.
+**/node_modules
+**/dist
+**/generated
+**/coverage
+**/.env
+**/.env.*
+!**/.env.example
+**/.vercel
+.git
+.husky
+.cursor
+.claude
+apps/web
