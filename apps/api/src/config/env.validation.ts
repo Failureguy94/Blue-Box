@@ -38,6 +38,10 @@ export const envValidationSchema = Joi.object({
   PORT: Joi.number().default(3000),
   FRONTEND_URL: Joi.string().uri().required(),
   COOKIE_DOMAIN: Joi.string().optional(),
+  // `none` when the web app is served from a different site than the API.
+  COOKIE_SAME_SITE: Joi.string()
+    .valid('strict', 'lax', 'none')
+    .default('strict'),
   NODE_ENV: Joi.string()
     .valid('development', 'production', 'test')
     .default('development'),

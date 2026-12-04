@@ -178,20 +178,34 @@ export class AuthController {
 
   private setRefreshCookie(res: express.Response, refreshToken: string) {
     res.cookie(REFRESH_COOKIE_NAME, refreshToken, {
-      httpOnly: true,
-      secure: this.configService.get<string>('NODE_ENV') === 'production',
-      sameSite: 'strict',
-      path: REFRESH_COOKIE_PATH,
+      ...this.refreshCookieOptions(),
       maxAge: REFRESH_COOKIE_MAX_AGE_MS,
     });
   }
 
   private clearRefreshCookie(res: express.Response) {
-    res.clearCookie(REFRESH_COOKIE_NAME, {
+    res.clearCookie(REFRESH_COOKIE_NAME, this.refreshCookieOptions());
+  }
+
+  /**
+   * `strict` only works when the web app and API share a site (e.g.
+   * app.example.com + api.example.com). With the web app on a different site
+   * (e.g. *.vercel.app calling *.onrender.com) the browser would never send
+   * the cookie, so COOKIE_SAME_SITE=none is needed there. Browsers reject
+   * SameSite=None cookies that are not Secure, so `none` forces Secure.
+   */
+  private refreshCookieOptions(): express.CookieOptions {
+    const sameSite = this.configService.get<'strict' | 'lax' | 'none'>(
+      'COOKIE_SAME_SITE',
+      'strict',
+    );
+    return {
       httpOnly: true,
-      secure: this.configService.get<string>('NODE_ENV') === 'production',
-      sameSite: 'strict',
+      secure:
+        sameSite === 'none' ||
+        this.configService.get<string>('NODE_ENV') === 'production',
+      sameSite,
       path: REFRESH_COOKIE_PATH,
-    });
+    };
   }
 }
