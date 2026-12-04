@@ -22,3 +22,5 @@ coverage
 # OS
 .DS_Store
 Thumbs.db
+# Claude Code local settings and their temp files
+.claude/settings.local.json*
