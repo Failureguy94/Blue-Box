@@ -241,16 +241,21 @@ export class StudyService {
    */
   async backfillMissedDays(userId: string, today: string) {
     const pact = await this.findActivePact(userId);
-    const lastCheckIn = await this.db.dailyCheckIn.findFirst({
-      where: { userId },
+    // Only records BEFORE today anchor the window. Completing a focus session
+    // creates today's PENDING row; anchoring on that would skip every silent
+    // gap day before it, so those days would never be marked MISSED.
+    const lastRecord = await this.db.dailyCheckIn.findFirst({
+      where: { userId, date: { lt: today } },
       orderBy: { date: 'desc' },
     });
 
     // Determine where the accountability window starts
     let windowStart: string | null = null;
-    if (lastCheckIn) {
-      windowStart = shiftDateString(lastCheckIn.date, 1);
-      if (lastCheckIn.status === 'PENDING') windowStart = lastCheckIn.date;
+    if (lastRecord) {
+      windowStart =
+        lastRecord.status === 'PENDING'
+          ? lastRecord.date
+          : shiftDateString(lastRecord.date, 1);
     } else if (pact) {
       const timezone = await this.userTimezone(userId);
       windowStart = localDateString(timezone, new Date(pact.startedAt));
