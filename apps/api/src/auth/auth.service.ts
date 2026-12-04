@@ -108,6 +108,9 @@ export class AuthService {
     });
 
     if (!user || !user.passwordHash) {
+      // Spend the same argon2 work as a real check so response time does not
+      // reveal whether the email is registered.
+      await this.verifyPassword(await this.dummyPasswordHash(), dto.password);
       throw new UnauthorizedException(genericError);
     }
 
@@ -373,6 +376,14 @@ export class AuthService {
     } catch {
       return false;
     }
+  }
+
+  /** Lazily computed so it uses the same argon2 parameters as real hashes. */
+  private dummyHash: Promise<string> | null = null;
+
+  private dummyPasswordHash(): Promise<string> {
+    this.dummyHash ??= argon2.hash('blue-box-timing-equalizer');
+    return this.dummyHash;
   }
 
   /** Reads `exp` off the signed token so the row cannot drift from the JWT. */
