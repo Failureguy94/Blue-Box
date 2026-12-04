@@ -42,6 +42,9 @@ export const envValidationSchema = Joi.object({
   COOKIE_SAME_SITE: Joi.string()
     .valid('strict', 'lax', 'none')
     .default('strict'),
+  // Number of reverse-proxy hops in front of the API (1 on Render, Railway,
+  // Fly). 0 when the API is reached directly.
+  TRUST_PROXY: Joi.number().integer().min(0).default(0),
   NODE_ENV: Joi.string()
     .valid('development', 'production', 'test')
     .default('development'),
