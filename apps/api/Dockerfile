@@ -1,4 +1,4 @@
-FROM node:20-alpine AS builder
+FROM node:24-slim AS builder
 
 WORKDIR /app
 
@@ -26,7 +26,7 @@ RUN cd apps/api && npx prisma generate
 RUN cd apps/api && pnpm run build
 
 # Production image
-FROM node:20-alpine
+FROM node:24-slim
 
 WORKDIR /app
 
