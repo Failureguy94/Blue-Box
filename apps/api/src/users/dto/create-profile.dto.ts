@@ -3,6 +3,7 @@ import {
   IsString,
   IsEnum,
   IsOptional,
+  IsTimeZone,
   Min,
   Max,
   MaxLength,
@@ -25,9 +26,12 @@ export class CreateProfileDto {
   @IsEnum(GenderDto)
   gender!: GenderDto;
 
+  // Must be a real IANA zone: an unknown zone silently degrades to UTC in
+  // date.util, which shifts every check-in date and breaks matching scores.
   @ApiProperty({ example: 'Asia/Kolkata' })
   @IsString()
   @MaxLength(64)
+  @IsTimeZone()
   timezone!: string;
 
   @ApiProperty({ example: 'JEE Advanced 2027' })
