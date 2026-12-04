@@ -5,10 +5,14 @@ import tseslint from "typescript-eslint";
 export default tseslint.config(
   {
     ignores: [
-      "node_modules/**",
-      "dist/**",
-      "build/**",
-      "coverage/**",
+      // Flat-config ignores are relative to this file, so a bare "dist/**"
+      // only matched the repo root and the apps' build output and generated
+      // Prisma client were being linted.
+      "**/node_modules/**",
+      "**/dist/**",
+      "**/build/**",
+      "**/coverage/**",
+      "**/generated/**",
       "pnpm-lock.yaml"
     ]
   },
