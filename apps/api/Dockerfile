@@ -5,8 +5,10 @@ WORKDIR /app
 # Install pnpm
 RUN npm install -g pnpm@9.15.9
 
-# Copy root configurations (workspace setup)
-COPY package.json pnpm-workspace.yaml ./
+# Copy root configurations (workspace setup). The lockfile pins the exact
+# dependency versions that were tested; without it every image build resolves
+# fresh versions.
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 
 # Copy API package
 COPY apps/api/package.json ./apps/api/
