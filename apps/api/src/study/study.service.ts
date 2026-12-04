@@ -86,13 +86,21 @@ export class StudyService {
       session.plannedMinutes,
     );
 
-    const updated = await this.db.studySession.update({
-      where: { id: session.id },
+    // Conditional on ACTIVE so a double-submitted "complete" cannot roll the
+    // same minutes into the check-in twice.
+    const { count } = await this.db.studySession.updateMany({
+      where: { id: session.id, status: 'ACTIVE' },
       data: {
         status: 'COMPLETED',
         endedAt: new Date(),
         completedMinutes,
       },
+    });
+    if (count === 0) {
+      throw new BadRequestException('Session is not active');
+    }
+    const updated = await this.db.studySession.findUnique({
+      where: { id: session.id },
     });
 
     // Roll minutes into today's check-in record (PENDING until user checks in)
