@@ -96,4 +96,32 @@ describe('StudyService.backfillMissedDays', () => {
     expect(statusOf('2026-11-28')).toBe('COMPLETED');
     expect(statusOf('2026-12-04')).toBe('PENDING');
   });
+
+  it('does not count misses from before the pact started toward ghosting', async () => {
+    // Five misses that ended the previous pact, then a new pact formed
+    // yesterday. Only yesterday's miss belongs to the new pact.
+    const rows: Row[] = [
+      '2026-11-27',
+      '2026-11-28',
+      '2026-11-29',
+      '2026-11-30',
+      '2026-12-01',
+      '2026-12-02',
+    ].map((date) => ({ userId: 'u1', date, status: 'MISSED' }));
+    const pact = {
+      id: 'p2',
+      status: 'ACTIVE',
+      userAId: 'u1',
+      userBId: 'u2',
+      startedAt: new Date('2026-12-03T10:00:00Z'),
+    };
+    const db = makeDb(rows, pact);
+    const { service, notifications } = makeService(db);
+
+    await service.backfillMissedDays('u1', '2026-12-04');
+
+    expect(db.rows.get('u1|2026-12-03')?.status).toBe('MISSED');
+    expect(db.pact.update).not.toHaveBeenCalled();
+    expect(notifications.notifyUser).not.toHaveBeenCalled();
+  });
 });

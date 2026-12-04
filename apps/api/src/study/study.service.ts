@@ -309,10 +309,16 @@ export class StudyService {
       return;
     }
 
-    // Count consecutive missed days ending yesterday
+    // Count consecutive missed days ending yesterday. Days before this pact
+    // started belong to the user's previous history (possibly a pact that was
+    // just ghost-ended), so they must not count against the new pact.
+    const pactStart = localDateString(
+      await this.userTimezone(userId),
+      new Date(pact.startedAt),
+    );
     let consecutiveMissed = 0;
     let d = shiftDateString(today, -1);
-    for (let i = 0; i < GHOSTED_MISSED_DAYS; i++) {
+    for (let i = 0; i < GHOSTED_MISSED_DAYS && d >= pactStart; i++) {
       const record = await this.db.dailyCheckIn.findUnique({
         where: { userId_date: { userId, date: d } },
       });
