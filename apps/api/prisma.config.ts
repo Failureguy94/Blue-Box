@@ -8,7 +8,11 @@ export default defineConfig({
   migrations: {
     path: 'prisma/migrations',
   },
+  // The CLI (migrate, introspection) uses this URL; the app connects through
+  // PrismaService with DATABASE_URL. On Neon, point DIRECT_URL at the direct
+  // (non "-pooler") host: migrations need a session-level connection that a
+  // transaction-mode pooler does not provide.
   datasource: {
-    url: process.env['DATABASE_URL'],
+    url: process.env['DIRECT_URL'] || process.env['DATABASE_URL'],
   },
 });
