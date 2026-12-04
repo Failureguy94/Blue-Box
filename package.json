@@ -19,7 +19,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "pnpm --recursive --if-present typecheck",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck",
     "test": "pnpm --recursive --if-present test",
     "prepare": "husky"
