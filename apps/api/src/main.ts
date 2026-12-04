@@ -1,12 +1,24 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  // Behind a hosting proxy every request arrives from the proxy's address.
+  // Trusting the configured number of hops makes req.ip the client's address,
+  // which the rate limiter keys on; otherwise all users share one bucket.
+  // Left at 0 when the API is reached directly, because then
+  // X-Forwarded-For is client-controlled and could be spoofed.
+  const trustProxy = app.get(ConfigService).get<number>('TRUST_PROXY', 0);
+  if (trustProxy > 0) {
+    app.set('trust proxy', trustProxy);
+  }
 
   // Cookie parser — required for refresh token HttpOnly cookies
   app.use(cookieParser());
