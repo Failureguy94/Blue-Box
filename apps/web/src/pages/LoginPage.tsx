@@ -57,8 +57,7 @@ export default function LoginPage() {
           </button>
         </form>
         <p className="muted" style={{ marginTop: "1rem" }}>
-          No account? <Link to="/register">Sign up</Link> ·{" "}
-          <Link to="/forgot-password">Forgot password?</Link>
+          No account? <Link to="/register">Sign up</Link>
         </p>
       </div>
     </AuthShell>

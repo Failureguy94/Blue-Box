@@ -7,18 +7,24 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    setError("");
     setBusy(true);
     try {
+      // The API answers identically for known and unknown emails, so showing
+      // the confirmation only on success does not enable enumeration. A failure
+      // means the request itself did not go through (or the feature is off).
       await api("/auth/forgot-password", {
         method: "POST",
         body: { email }
       });
-    } finally {
-      // Always show the same confirmation — no email enumeration
       setSent(true);
+    } catch {
+      setError("Password reset isn't available right now. Please try again later.");
+    } finally {
       setBusy(false);
     }
   }
@@ -42,6 +48,7 @@ export default function ForgotPasswordPage() {
                 required
               />
             </label>
+            {error && <p className="error-text">{error}</p>}
             <button type="submit" disabled={busy}>
               {busy ? "Sending…" : "Send reset link"}
             </button>
