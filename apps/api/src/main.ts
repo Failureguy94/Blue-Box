@@ -6,6 +6,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { MAX_PHOTO_BYTES } from './verification/verification.service';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -22,6 +23,10 @@ async function bootstrap() {
 
   // Cookie parser — required for refresh token HttpOnly cookies
   app.use(cookieParser());
+
+  // Verification selfies are posted as raw JPEG bytes (smaller than base64
+  // JSON, and the default JSON limit is 100 KB).
+  app.useBodyParser('raw', { type: 'image/jpeg', limit: MAX_PHOTO_BYTES });
 
   // Global prefixes and versioning could go here
   app.setGlobalPrefix('api/v1');

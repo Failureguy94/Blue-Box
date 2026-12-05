@@ -10,7 +10,8 @@ export type PartnerEvent =
   | 'pact:at_risk'
   | 'pact:ended'
   | 'pact:reveal_eligible'
-  | 'pact:revealed';
+  | 'pact:revealed'
+  | 'verification:updated';
 
 /**
  * Thin facade over the websocket gateway so feature modules

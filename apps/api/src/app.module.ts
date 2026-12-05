@@ -12,6 +12,7 @@ import { StudyModule } from './study/study.module';
 import { ReportsModule } from './reports/reports.module';
 import { WebsocketModule } from './websocket/websocket.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { VerificationModule } from './verification/verification.module';
 import { envValidationSchema } from './config/env.validation';
 // MailModule and TurnstileModule are Phase 2+. Their services call
 // ConfigService.getOrThrow() in their constructors, so registering them here
@@ -44,6 +45,7 @@ import { envValidationSchema } from './config/env.validation';
     ReportsModule,
     WebsocketModule,
     PrismaModule,
+    VerificationModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
