@@ -149,9 +149,9 @@ export default function LandingPage() {
               </div>
             </div>
             <p className="muted" style={{ margin: 0 }}>
-              You join a queue with a goal, a study window, and a daily target. Matching weighs
-              timezone, schedule overlap, goal similarity, and reliability — then hands you exactly
-              one person.
+              You verify once with a live selfie that stays private, then join a queue with a goal,
+              a study window, and a daily target. Matching weighs timezone, schedule overlap, goal
+              similarity, and reliability — then hands you exactly one person.
             </p>
           </div>
 
@@ -274,8 +274,9 @@ export default function LandingPage() {
 
       <footer className="landing-foot">
         <p style={{ margin: 0 }}>
-          Blue-Box is not a dating app, a social feed, or a chat app. No profile photos, real names
-          before reveal, social handles, or unrestricted messaging.
+          Blue-Box is not a dating app, a social feed, or a chat app. Every member is 18+ and
+          verified as a real person. No profile photos, real names before reveal, social handles, or
+          unrestricted messaging.
         </p>
       </footer>
     </div>
