@@ -2,6 +2,7 @@ import { NavLink, Outlet, Navigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import BoxMark from "./BoxMark";
 import ThemeToggle from "./ThemeToggle";
+import { isModerator } from "../lib/types";
 
 /** Authenticated shell — redirects to login / onboarding as needed. */
 export default function AppLayout() {
@@ -30,6 +31,7 @@ export default function AppLayout() {
           <NavLink to="/pact">Pact</NavLink>
           <NavLink to="/matching">Matching</NavLink>
           <NavLink to="/profile">Profile</NavLink>
+          {isModerator(user.role) && <NavLink to="/review">Review</NavLink>}
           <ThemeToggle />
           <button className="ghost" onClick={() => void logout()}>
             Log out

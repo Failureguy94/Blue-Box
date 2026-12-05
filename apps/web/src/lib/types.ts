@@ -79,6 +79,7 @@ export interface PartnerView {
   activeSession: { startedAt: string; plannedMinutes: number } | null;
   displayName?: string;
   avatarUrl?: string | null;
+  identityVerified?: boolean;
 }
 
 export interface ActivePact {
@@ -136,3 +137,29 @@ export const REACTION_LABELS: Record<ReactionType, string> = {
   YOU_GOT_THIS: "💪 You got this",
   PROUD_OF_YOU: "⭐ Proud of you"
 };
+
+// ─── Identity verification ───────────────────────────────
+
+export type VerificationStatus = "NONE" | "CHALLENGED" | "PENDING" | "APPROVED" | "REJECTED";
+
+export interface MyVerification {
+  status: VerificationStatus;
+  gesture?: string | null;
+  challengeExpiresAt?: string | null;
+  submittedAt?: string | null;
+  reviewedAt?: string | null;
+  rejectionReason?: string | null;
+  attemptsLeft: number;
+}
+
+export interface PendingVerification {
+  id: string;
+  gesture: string;
+  declaredAge: number;
+  declaredGender: Gender;
+  submittedAt: string;
+  attempts: number;
+  anonymousCode: string | null;
+}
+
+export const isModerator = (role?: string) => role === "MODERATOR" || role === "ADMIN";

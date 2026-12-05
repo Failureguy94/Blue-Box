@@ -14,6 +14,8 @@ import MatchingPage from "./pages/MatchingPage";
 import PactPage from "./pages/PactPage";
 import ProfilePage from "./pages/ProfilePage";
 import ReportPage from "./pages/ReportPage";
+import VerifyPage from "./pages/VerifyPage";
+import ReviewPage from "./pages/ReviewPage";
 
 function App() {
   return (
@@ -31,6 +33,8 @@ function App() {
           {/* Logged in, profile optional */}
           <Route element={<RequireAuth />}>
             <Route path="/onboarding" element={<OnboardingPage />} />
+            {/* Moderators review without needing a study profile */}
+            <Route path="/review" element={<ReviewPage />} />
           </Route>
 
           {/* Logged in + onboarded */}
@@ -40,6 +44,7 @@ function App() {
             <Route path="/pact" element={<PactPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/report" element={<ReportPage />} />
+            <Route path="/verify" element={<VerifyPage />} />
           </Route>
         </Routes>
       </BrowserRouter>
