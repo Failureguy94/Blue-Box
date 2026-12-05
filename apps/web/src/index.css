@@ -1216,6 +1216,75 @@ input[type="range"]::-moz-range-thumb {
   margin-bottom: 0;
 }
 
+/* daily loop — four numbered steps, then the consequence of skipping */
+.loop {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+}
+
+@media (max-width: 900px) {
+  .loop {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .loop {
+    grid-template-columns: 1fr;
+  }
+}
+
+.loop-step {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.3rem;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.loop-n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 620;
+  margin-bottom: 0.8rem;
+}
+
+.loop-step h3 {
+  font-size: 1.08rem;
+  margin: 0 0 0.4rem;
+}
+
+.loop-step p {
+  color: var(--text-dim);
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.loop-note {
+  margin: 1.2rem 0 0;
+  padding: 1rem 1.2rem;
+  border-left: 3px solid var(--ink);
+  background: var(--card);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  color: var(--text-dim);
+  max-width: 70ch;
+}
+
+.loop-note strong {
+  color: var(--text);
+}
+
 .landing-foot {
   margin-top: 3rem;
   padding-top: 1.5rem;

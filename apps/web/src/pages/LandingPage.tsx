@@ -179,6 +179,54 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* ── Daily loop ── */}
+      <section className="section">
+        <h2 className="section-title">Your daily loop</h2>
+        <p className="section-sub">
+          There's no camera and no screenshots. The proof is a record your partner sees every day,
+          and a reliability score that follows you to every future pact.
+        </p>
+        <ol className="loop">
+          <li className="loop-step">
+            <span className="loop-n">1</span>
+            <h3>Set your bar</h3>
+            <p>
+              When you sign up you choose a daily study target and the hours you usually study.
+              That's the standard you're held to.
+            </p>
+          </li>
+          <li className="loop-step">
+            <span className="loop-n">2</span>
+            <h3>Run a focus session</h3>
+            <p>
+              Start a timer for the block you're about to study. While it runs, your partner can see
+              you're studying right now.
+            </p>
+          </li>
+          <li className="loop-step">
+            <span className="loop-n">3</span>
+            <h3>Check in</h3>
+            <p>
+              When the day's work is done, check in. Your partner sees it, along with how many
+              minutes you studied today.
+            </p>
+          </li>
+          <li className="loop-step">
+            <span className="loop-n">4</span>
+            <h3>Show up for them</h3>
+            <p>
+              You see their day the same way. Send a fixed reaction like "Keep going" or "Proud of
+              you". There's no chat to get lost in.
+            </p>
+          </li>
+        </ol>
+        <p className="loop-note">
+          <strong>Skipping has a cost.</strong> Miss two days in a row and the pact is marked at
+          risk. Miss five and it ends, and your reliability score drops where every future partner
+          will see it.
+        </p>
+      </section>
+
       {/* ── Manifesto ── */}
       <section className="section">
         <h2 className="section-title">What Blue-Box is built on</h2>
