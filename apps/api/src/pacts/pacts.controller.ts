@@ -7,17 +7,44 @@ import {
   Query,
   HttpCode,
   HttpStatus,
+  NotFoundException,
+  Res,
 } from '@nestjs/common';
+import * as express from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { PactsService } from './pacts.service.js';
 import { SendReactionDto, RevealConsentDto } from './dto/pact.dto.js';
 import { CurrentUser } from '../auth/decorators/index.js';
+import { VerificationService } from '../verification/verification.service.js';
+import { sendPhoto } from '../verification/verification.controller.js';
 
 @ApiTags('Pacts')
 @ApiBearerAuth()
 @Controller('pacts')
 export class PactsController {
-  constructor(private readonly pactsService: PactsService) {}
+  constructor(
+    private readonly pactsService: PactsService,
+    private readonly verification: VerificationService,
+  ) {}
+
+  @Get(':id/partner-photo')
+  @ApiOperation({
+    summary: "Partner's verified selfie, available only after mutual reveal",
+  })
+  async getPartnerPhoto(
+    @CurrentUser('id') userId: string,
+    @Param('id') pactId: string,
+    @Res() res: express.Response,
+  ) {
+    const photo = await this.verification.getRevealedPartnerPhoto(
+      userId,
+      pactId,
+    );
+    if (!photo) {
+      throw new NotFoundException('Your partner has no verified photo');
+    }
+    sendPhoto(res, photo);
+  }
 
   @Get('active')
   @ApiOperation({ summary: 'Get my active pact with partner view' })
