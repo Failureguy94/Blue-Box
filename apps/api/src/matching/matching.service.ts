@@ -3,6 +3,7 @@ import {
   Logger,
   ConflictException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { NotificationsService } from '../websocket/notifications.service.js';
@@ -29,7 +30,7 @@ interface Candidate {
 
 /**
  * Matching model (MVP hypothesis — see PRD §6):
- *   Hard filter : opposite gender, no active pact
+ *   Hard filter : both identity-verified, opposite gender, no active pact
  *   Scored      : timezone proximity   (30%)
  *                 schedule overlap     (30%)
  *                 goal similarity      (20%)
@@ -56,6 +57,10 @@ export class MatchingService {
     });
     if (!profile) {
       throw new BadRequestException('Complete onboarding before matching');
+    }
+
+    if (!(await this.isVerified(userId))) {
+      throw new ForbiddenException('Verify your identity before matching');
     }
 
     const activePact = await this.findActivePact(userId);
@@ -127,6 +132,10 @@ export class MatchingService {
    * Returns the created pact, or null when no one clears MIN_MATCH_SCORE.
    */
   private async tryMatch(userId: string, entryId: string) {
+    // Entries created before verification existed stay WAITING; neither side
+    // of a pact may be unverified.
+    if (!(await this.isVerified(userId))) return null;
+
     const me = await this.loadCandidate(userId, entryId);
     if (!me) return null;
 
@@ -135,6 +144,7 @@ export class MatchingService {
         status: 'WAITING',
         userId: { not: userId },
         expiresAt: { gt: new Date() },
+        user: { identityVerification: { status: 'APPROVED' } },
       },
       orderBy: { createdAt: 'asc' },
     });
@@ -303,6 +313,14 @@ export class MatchingService {
       profile,
       reliabilityScore: stats?.reliabilityScore ?? 100,
     };
+  }
+
+  private async isVerified(userId: string): Promise<boolean> {
+    const row = await this.db.identityVerification.findUnique({
+      where: { userId },
+      select: { status: true },
+    });
+    return row?.status === 'APPROVED';
   }
 
   private findActivePact(userId: string) {
