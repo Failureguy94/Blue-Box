@@ -1,5 +1,9 @@
 FROM node:24-slim AS builder
 
+# The Prisma CLI detects libssl at generate/migrate time; slim omits it.
+RUN apt-get update -y && apt-get install -y --no-install-recommends openssl \
+  && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # Install pnpm
@@ -27,6 +31,9 @@ RUN cd apps/api && pnpm run build
 
 # Production image
 FROM node:24-slim
+
+RUN apt-get update -y && apt-get install -y --no-install-recommends openssl \
+  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
