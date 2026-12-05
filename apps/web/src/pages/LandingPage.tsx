@@ -85,16 +85,17 @@ export default function LandingPage() {
       {/* ── Hero ── */}
       <header className="hero">
         <div>
-          <span className="eyebrow">Anonymous accountability, not another app</span>
+          <span className="eyebrow">Anonymous study accountability</span>
           <h1>
             Prove the work.
             <br />
             <span className="ink">Earn the face.</span>
           </h1>
           <p className="lede">
-            Blue-Box pairs you with one stranger who's also trying to stay disciplined. No photos,
-            no chat, no browsing — just repeated proof of effort. Identity is something you earn
-            together, never something you're handed.
+            Studying is easy to skip when nobody notices. Blue-Box pairs you with one anonymous
+            student preparing for something just as hard — JEE, NEET, UPSC, GATE, placements — and
+            every day you both see whether the other showed up. No photos, no chat, no browsing.
+            Names stay hidden until your pact reaches 30 days and you both choose to reveal.
           </p>
           <div className="hero-cta">
             {user ? (
