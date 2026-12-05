@@ -90,21 +90,32 @@ export function refreshSession(): Promise<boolean> {
 /** 401s from these mean bad credentials / no session, not an expired token. */
 const NO_REFRESH_PATHS = ["/auth/login", "/auth/register", "/auth/refresh"];
 
+export interface ApiOptions {
+  method?: string;
+  /** Sent as JSON. */
+  body?: unknown;
+  /** Sent as-is with the Blob's own type (e.g. a JPEG upload). */
+  raw?: Blob;
+  /** "blob" returns the response body as a Blob (e.g. a photo). */
+  as?: "json" | "blob";
+}
+
 export async function api<T = unknown>(
   path: string,
-  options: { method?: string; body?: unknown } = {},
+  options: ApiOptions = {},
   retry = true
 ): Promise<T> {
   const sentToken = accessToken;
   const headers: Record<string, string> = {};
-  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  if (options.raw) headers["Content-Type"] = options.raw.type;
+  else if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (sentToken) headers["Authorization"] = `Bearer ${sentToken}`;
 
   const res = await fetch(`${API_URL}${path}`, {
     method: options.method ?? "GET",
     headers,
     credentials: "include",
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined
+    body: options.raw ?? (options.body !== undefined ? JSON.stringify(options.body) : undefined)
   });
 
   if (res.status === 401 && retry && !NO_REFRESH_PATHS.includes(path)) {
@@ -118,6 +129,8 @@ export async function api<T = unknown>(
     if (await refreshAccessToken()) return api<T>(path, options, false);
     setAccessToken(null);
   }
+
+  if (options.as === "blob" && res.ok) return (await res.blob()) as T;
 
   const text = await res.text();
   let body: unknown = null;

@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
+import VerifyPrompt from "../components/VerifyPrompt";
 import { getSocket } from "../lib/socket";
 import FocusTimer from "../components/FocusTimer";
 import StatTiles from "../components/StatTiles";
@@ -90,6 +91,7 @@ export default function DashboardPage() {
         })}
       </span>
       <h1 style={{ fontSize: "1.7rem", marginTop: "0.2rem" }}>Your ledger</h1>
+      <VerifyPrompt />
       <StatTiles stats={stats} />
 
       <div className="grid-2" style={{ marginTop: "1.1rem" }}>

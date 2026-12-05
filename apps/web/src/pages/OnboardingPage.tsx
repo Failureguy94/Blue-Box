@@ -86,10 +86,10 @@ export default function OnboardingPage() {
         <form onSubmit={handleSubmit}>
           <div className="grid-2">
             <label>
-              Age (16–30)
+              Age (18–30)
               <input
                 type="number"
-                min={16}
+                min={18}
                 max={30}
                 value={age}
                 onChange={(e) => setAge(Number(e.target.value))}

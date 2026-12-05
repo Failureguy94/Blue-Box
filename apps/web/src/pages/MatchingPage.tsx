@@ -1,12 +1,13 @@
 import { useEffect, useState, useCallback, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { getSocket } from "../lib/socket";
-import type { QueueStatus } from "../lib/types";
+import type { MyVerification, QueueStatus } from "../lib/types";
 
 const POLL_MS = 10_000;
 
 const FACTORS = [
+  "Both partners verified with a live selfie",
   "Opposite-gender pairing (MVP hypothesis)",
   "Timezone compatibility",
   "Study schedule overlap",
@@ -25,6 +26,7 @@ function Tick() {
 export default function MatchingPage() {
   const navigate = useNavigate();
   const [status, setStatus] = useState<QueueStatus | null>(null);
+  const [verification, setVerification] = useState<MyVerification | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -41,6 +43,9 @@ export default function MatchingPage() {
 
   useEffect(() => {
     void loadStatus();
+    api<MyVerification>("/verification/me")
+      .then(setVerification)
+      .catch(() => setVerification(null));
 
     const socket = getSocket();
     const onMatched = () => navigate("/pact");
@@ -83,6 +88,31 @@ export default function MatchingPage() {
   }
 
   const waiting = status?.status === "WAITING";
+  const needsVerification = !!verification && verification.status !== "APPROVED" && !waiting;
+
+  if (needsVerification) {
+    const pending = verification.status === "PENDING";
+    return (
+      <div className="center-page">
+        <div className="card auth-card" style={{ textAlign: "center" }}>
+          <span className="eyebrow">Matching</span>
+          <h2 style={{ marginTop: "0.3rem" }}>
+            {pending ? "Almost there" : "Verify before you're matched"}
+          </h2>
+          <p className="muted">
+            {pending
+              ? "Your selfie is being reviewed. You can join the queue as soon as it's approved."
+              : "Every partner on Blue-Box is a verified real person — including you. It takes one live selfie, which stays private unless you both choose to reveal."}
+          </p>
+          <Link to="/verify" style={{ borderBottom: "none" }}>
+            <button style={{ marginTop: "0.6rem" }}>
+              {pending ? "Check status" : "Verify my identity"}
+            </button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="center-page">
