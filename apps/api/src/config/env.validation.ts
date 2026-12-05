@@ -10,6 +10,10 @@ export const envValidationSchema = Joi.object({
   JWT_ACCESS_EXPIRY: Joi.string().default('15m'),
   JWT_REFRESH_EXPIRY: Joi.string().default('30d'),
 
+  // Encrypts identity verification selfies at rest. 64 hex chars (32 bytes),
+  // e.g. `openssl rand -hex 32`. Changing it makes stored selfies unreadable.
+  IDENTITY_PHOTO_KEY: Joi.string().hex().length(64).required(),
+
   // Redis (Optional — SessionsService falls back to an in-memory store)
   REDIS_HOST: Joi.string().allow('').default(''),
   REDIS_PORT: Joi.number().allow('').default(''),

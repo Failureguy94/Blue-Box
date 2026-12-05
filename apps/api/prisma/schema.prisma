@@ -41,6 +41,13 @@ enum Gender {
   FEMALE
 }
 
+enum IdentityVerificationStatus {
+  CHALLENGED // challenge issued, selfie not yet submitted
+  PENDING // selfie submitted, awaiting review
+  APPROVED
+  REJECTED
+}
+
 enum PactStatus {
   ACTIVE
   AT_RISK
@@ -114,17 +121,17 @@ enum ReportStatus {
 // ─── Auth Models ────────────────────────────────────────
 
 model User {
-  id            String       @id @default(cuid())
-  email         String       @unique
+  id            String         @id @default(cuid())
+  email         String         @unique
   passwordHash  String?
   displayName   String
   avatarUrl     String?
-  role          Role         @default(USER)
-  status        UserStatus   @default(PENDING_VERIFICATION)
+  role          Role           @default(USER)
+  status        UserStatus     @default(PENDING_VERIFICATION)
   authProviders AuthProvider[] @default([EMAIL])
-  googleId      String?      @unique
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  googleId      String?        @unique
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
 
   emailVerifications EmailVerification[]
   passwordResets     PasswordReset[]
@@ -133,16 +140,19 @@ model User {
   anonymousProfile  AnonymousProfile?
   stats             AccountabilityStats?
   matchQueueEntries MatchQueueEntry[]
-  pactsAsA          Pact[]              @relation("PactUserA")
-  pactsAsB          Pact[]              @relation("PactUserB")
+  pactsAsA          Pact[]               @relation("PactUserA")
+  pactsAsB          Pact[]               @relation("PactUserB")
   studySessions     StudySession[]
   checkIns          DailyCheckIn[]
   pactEvents        PactEvent[]
-  sentReactions     Reaction[]          @relation("ReactionSender")
-  receivedReactions Reaction[]          @relation("ReactionReceiver")
+  sentReactions     Reaction[]           @relation("ReactionSender")
+  receivedReactions Reaction[]           @relation("ReactionReceiver")
   revealConsents    RevealConsent[]
-  reportsFiled      Report[]            @relation("ReportReporter")
-  reportsReceived   Report[]            @relation("ReportReported")
+  reportsFiled      Report[]             @relation("ReportReporter")
+  reportsReceived   Report[]             @relation("ReportReported")
+
+  identityVerification  IdentityVerification?  @relation("VerificationSubject")
+  verificationsReviewed IdentityVerification[] @relation("VerificationReviewer")
 
   @@map("users")
 }
@@ -169,6 +179,35 @@ model RefreshToken {
   @@index([family])
   @@index([expiresAt])
   @@map("refresh_tokens")
+}
+
+/// One row per user. A live selfie showing a server-issued gesture, reviewed
+/// by a moderator. The approved selfie is the face shown at identity reveal.
+/// The photo is AES-256-GCM encrypted by the API before it is stored.
+model IdentityVerification {
+  id                 String                     @id @default(cuid())
+  userId             String                     @unique
+  user               User                       @relation("VerificationSubject", fields: [userId], references: [id], onDelete: Cascade)
+  status             IdentityVerificationStatus @default(CHALLENGED)
+  gesture            String
+  challengeExpiresAt DateTime
+  /// Encrypted JPEG (iv || tag || ciphertext). Null until submitted and
+  /// cleared when a submission is rejected.
+  photo              Bytes?
+  /// Declared at submission so the reviewer checks what the user claimed.
+  declaredAge        Int?
+  declaredGender     Gender?
+  submittedAt        DateTime?
+  reviewedAt         DateTime?
+  reviewerId         String?
+  reviewer           User?                      @relation("VerificationReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  rejectionReason    String?
+  attempts           Int                        @default(0)
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+
+  @@index([status, submittedAt])
+  @@map("identity_verifications")
 }
 
 model EmailVerification {
