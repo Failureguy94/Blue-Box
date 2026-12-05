@@ -59,6 +59,24 @@ export default function PactPage() {
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [freshReveal, setFreshReveal] = useState(false);
   const prevStatus = useRef<string | null>(null);
+  const [partnerPhoto, setPartnerPhoto] = useState<string | null>(null);
+
+  // After a mutual reveal, the face shown is the partner's verified selfie.
+  const pactId = pact?.id;
+  const pactRevealed = pact?.status === "REVEALED";
+  useEffect(() => {
+    if (!pactId || !pactRevealed) return;
+    let url: string | null = null;
+    api<Blob>(`/pacts/${pactId}/partner-photo`, { as: "blob" })
+      .then((blob) => {
+        url = URL.createObjectURL(blob);
+        setPartnerPhoto(url);
+      })
+      .catch(() => setPartnerPhoto(null));
+    return () => {
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [pactId, pactRevealed]);
 
   const loadAll = useCallback(async () => {
     try {
@@ -199,7 +217,7 @@ export default function PactPage() {
               seed={p.anonymousCode}
               size={56}
               revealed
-              avatarUrl={p.avatarUrl}
+              avatarUrl={partnerPhoto ?? p.avatarUrl}
               displayName={p.displayName}
               animateReveal
             />
@@ -220,12 +238,17 @@ export default function PactPage() {
             seed={p.anonymousCode}
             size={44}
             revealed={revealed}
-            avatarUrl={p.avatarUrl}
+            avatarUrl={partnerPhoto ?? p.avatarUrl}
             displayName={p.displayName}
           />
           <div className="who">
             <span className="eyebrow">Pact with</span>
             <h1 style={{ fontSize: "1.5rem", margin: 0 }}>{partnerName}</h1>
+            {p.identityVerified && (
+              <span className="tag good" title="A reviewer confirmed this is a real person">
+                Verified
+              </span>
+            )}
           </div>
         </div>
         <span className={`tag ${statusTag}`}>{pact.status.replace("_", " ")}</span>
