@@ -77,7 +77,27 @@ export class UsersService {
   }
 
   async updateProfile(userId: string, dto: UpdateProfileDto) {
-    await this.getProfile(userId);
+    const before = await this.getProfile(userId);
+
+    // A moderator checked the selfie against the declared age and gender, and
+    // matching relies on them, so they cannot change after submission.
+    const changesVerifiedFields =
+      (dto.age !== undefined && dto.age !== before.age) ||
+      (dto.gender !== undefined && dto.gender !== before.gender);
+    if (changesVerifiedFields) {
+      const verification = await this.db.identityVerification.findUnique({
+        where: { userId },
+        select: { status: true },
+      });
+      if (
+        verification?.status === 'PENDING' ||
+        verification?.status === 'APPROVED'
+      ) {
+        throw new BadRequestException(
+          'Age and gender cannot be changed after identity verification',
+        );
+      }
+    }
 
     if (
       dto.scheduleStartMinutes !== undefined ||
@@ -117,9 +137,13 @@ export class UsersService {
    * Never exposes email, display name, or any private identity.
    */
   async getPartnerView(userId: string) {
-    const [profile, stats] = await Promise.all([
+    const [profile, stats, verification] = await Promise.all([
       this.getProfile(userId),
       this.db.accountabilityStats.findUnique({ where: { userId } }),
+      this.db.identityVerification.findUnique({
+        where: { userId },
+        select: { status: true },
+      }),
     ]);
 
     return {
@@ -135,6 +159,7 @@ export class UsersService {
       longestStreak: stats?.longestStreak ?? 0,
       reliabilityScore: stats?.reliabilityScore ?? 100,
       averageStudyMinutes: stats?.averageStudyMinutes ?? 0,
+      identityVerified: verification?.status === 'APPROVED',
     };
   }
 

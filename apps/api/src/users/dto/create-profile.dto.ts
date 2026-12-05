@@ -16,9 +16,9 @@ export enum GenderDto {
 }
 
 export class CreateProfileDto {
-  @ApiProperty({ example: 21, minimum: 16, maximum: 30 })
+  @ApiProperty({ example: 21, minimum: 18, maximum: 30 })
   @IsInt()
-  @Min(16)
+  @Min(18)
   @Max(30)
   age!: number;
 
