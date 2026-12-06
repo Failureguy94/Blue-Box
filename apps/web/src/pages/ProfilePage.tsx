@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../lib/api";
+import { formatWindow, minutesToTime, timeToMinutes } from "../lib/schedule";
 import { useAuth } from "../context/AuthContext";
 import AnonymousMark from "../components/AnonymousMark";
 import type { PactHistoryItem } from "../lib/types";
@@ -10,17 +11,6 @@ interface SessionInfo {
   ipAddress: string;
   createdAt: string;
   lastActiveAt: string;
-}
-
-function minutesToTime(min: number): string {
-  const h = String(Math.floor(min / 60)).padStart(2, "0");
-  const m = String(min % 60).padStart(2, "0");
-  return `${h}:${m}`;
-}
-
-function timeToMinutes(t: string): number {
-  const [h, m] = t.split(":").map(Number);
-  return h * 60 + m;
 }
 
 export default function ProfilePage() {
@@ -133,6 +123,10 @@ export default function ProfilePage() {
                 />
               </label>
             </div>
+            <p className="field-hint" style={{ marginTop: "-0.4rem" }}>
+              {formatWindow(timeToMinutes(scheduleStart), timeToMinutes(scheduleEnd))} local time.
+              An end time before the start runs past midnight.
+            </p>
             <label>
               Daily target: {Math.floor(dailyTarget / 60)}h {dailyTarget % 60}m
               <input

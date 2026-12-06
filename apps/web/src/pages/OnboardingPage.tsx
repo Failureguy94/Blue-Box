@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
+import { formatWindow, timeToMinutes } from "../lib/schedule";
 import { useAuth } from "../context/AuthContext";
 import ThemeToggle from "../components/ThemeToggle";
 import BoxMark from "../components/BoxMark";
@@ -11,17 +12,6 @@ const TIMEZONES = (
     ? Intl.supportedValuesOf("timeZone")
     : ["UTC", "Asia/Kolkata", "America/New_York", "Europe/London"]
 ) as string[];
-
-function minutesToTime(min: number): string {
-  const h = String(Math.floor(min / 60)).padStart(2, "0");
-  const m = String(min % 60).padStart(2, "0");
-  return `${h}:${m}`;
-}
-
-function timeToMinutes(t: string): number {
-  const [h, m] = t.split(":").map(Number);
-  return h * 60 + m;
-}
 
 export default function OnboardingPage() {
   const navigate = useNavigate();
@@ -169,8 +159,9 @@ export default function OnboardingPage() {
             {busy ? "Saving…" : "Create profile"}
           </button>
           <p className="muted">
-            Preview: your window is {minutesToTime(timeToMinutes(scheduleStart))}–
-            {minutesToTime(timeToMinutes(scheduleEnd))} local time.
+            Preview: your window is{" "}
+            {formatWindow(timeToMinutes(scheduleStart), timeToMinutes(scheduleEnd))} local time.
+            Night owl? An end time before the start runs past midnight.
           </p>
         </form>
       </div>
