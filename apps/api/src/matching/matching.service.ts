@@ -28,13 +28,15 @@ export const MAX_TIMEZONE_GAP_MINUTES = 3 * 60;
  * the shorter window when it is shorter than this.
  */
 export const MIN_SHARED_STUDY_MINUTES = 60;
+/** Partners' (verified) ages may differ by at most this many years. */
+export const MAX_AGE_GAP_YEARS = 4;
 
 /** Thrown inside the pact transaction to roll it back when a race is lost. */
 class MatchClaimLostError extends Error {}
 
 interface PairFit {
   score: number;
-  /** False when a hard rule (timezone gap, shared study time) fails. */
+  /** False when a hard rule (age gap, timezone gap, shared study time) fails. */
   eligible: boolean;
 }
 
@@ -49,8 +51,8 @@ interface Candidate {
  * Matching model (MVP hypothesis — see PRD §6):
  *   Hard filter : both identity-verified, opposite gender, no active pact,
  *                 never a past partner or anyone either side reported,
- *                 at most 3h apart in timezone, at least 1h of shared
- *                 study time a day
+ *                 at most 4 years apart in age, at most 3h apart in
+ *                 timezone, at least 1h of shared study time a day
  *   Scored      : timezone proximity   (30%)
  *                 schedule overlap     (30%)
  *                 goal similarity      (20%)
@@ -243,6 +245,7 @@ export class MatchingService {
       reliabilityScore * 20;
 
     const eligible =
+      Math.abs(a.profile.age - b.profile.age) <= MAX_AGE_GAP_YEARS &&
       timezoneGap <= MAX_TIMEZONE_GAP_MINUTES &&
       overlap >= Math.min(MIN_SHARED_STUDY_MINUTES, shorterWindow);
 

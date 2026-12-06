@@ -194,6 +194,22 @@ describe('MatchingService.assessPair', () => {
     );
     expect(fit.eligible).toBe(false);
   });
+
+  it('accepts partners up to 4 years apart in age', () => {
+    const fit = assess(
+      person('Asia/Kolkata', '18:00', '22:00', 19),
+      person('Asia/Kolkata', '18:00', '22:00', 23),
+    );
+    expect(fit.eligible).toBe(true);
+  });
+
+  it('rejects partners more than 4 years apart in age', () => {
+    const fit = assess(
+      person('Asia/Kolkata', '18:00', '22:00', 18),
+      person('Asia/Kolkata', '18:00', '22:00', 23),
+    );
+    expect(fit.eligible).toBe(false);
+  });
 });
 
 describe('MatchingService excluded partners', () => {
