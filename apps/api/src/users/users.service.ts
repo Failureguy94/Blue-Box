@@ -165,10 +165,11 @@ export class UsersService {
 
   // ─── Helpers ────────────────────────────────────────────
 
+  /** A window may run past midnight (end before start) but not be empty. */
   private validateSchedule(start: number, end: number) {
-    if (end <= start) {
+    if (end % 1440 === start % 1440 && !(start === 0 && end === 1440)) {
       throw new BadRequestException(
-        'scheduleEndMinutes must be after scheduleStartMinutes',
+        'Your study window must start and end at different times',
       );
     }
   }
