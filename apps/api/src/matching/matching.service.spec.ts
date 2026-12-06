@@ -60,3 +60,53 @@ describe('MatchingService.createPact', () => {
     expect(notifications.notifyUser).not.toHaveBeenCalled();
   });
 });
+
+describe('MatchingService.joinQueue', () => {
+  it('expires a stale waiting entry before reusing one, so a rejoin creates a visible entry', async () => {
+    const calls: string[] = [];
+    const db = {
+      anonymousProfile: {
+        findUnique: jest.fn(() =>
+          Promise.resolve({ userId: 'u1', gender: 'MALE' }),
+        ),
+      },
+      identityVerification: {
+        findUnique: jest.fn(() => Promise.resolve({ status: 'APPROVED' })),
+      },
+      accountabilityStats: { findUnique: jest.fn(() => Promise.resolve(null)) },
+      pact: { findFirst: jest.fn(() => Promise.resolve(null)) },
+      matchQueueEntry: {
+        updateMany: jest.fn(() => {
+          calls.push('expire');
+          return Promise.resolve({ count: 1 });
+        }),
+        findFirst: jest.fn(() => {
+          calls.push('find');
+          return Promise.resolve(null);
+        }),
+        create: jest.fn(() => Promise.resolve({ id: 'new-entry' })),
+        findMany: jest.fn(() => Promise.resolve([])),
+      },
+    };
+    const service = new MatchingService(
+      db as never,
+      {
+        notifyUser: jest.fn(),
+      } as never,
+    );
+
+    const result = await service.joinQueue('u1');
+
+    expect(calls.slice(0, 2)).toEqual(['expire', 'find']);
+    expect(db.matchQueueEntry.updateMany).toHaveBeenCalledWith({
+      where: {
+        userId: 'u1',
+        status: 'WAITING',
+        expiresAt: { lte: expect.any(Date) },
+      },
+      data: { status: 'EXPIRED' },
+    });
+    expect(db.matchQueueEntry.create).toHaveBeenCalled();
+    expect(result).toEqual({ status: 'WAITING', entry: { id: 'new-entry' } });
+  });
+});

@@ -72,6 +72,9 @@ export class MatchingService {
       throw new ConflictException('You already have an active pact');
     }
 
+    // An expired entry is invisible to other users, so it must not be reused.
+    await this.expireStaleEntries(userId);
+
     const existingEntry = await this.db.matchQueueEntry.findFirst({
       where: { userId, status: 'WAITING' },
     });
@@ -108,19 +111,12 @@ export class MatchingService {
       return { status: 'MATCHED', pactId: activePact.id };
     }
 
+    await this.expireStaleEntries(userId);
     const entry = await this.db.matchQueueEntry.findFirst({
       where: { userId, status: 'WAITING' },
     });
 
     if (!entry) return { status: 'IDLE' };
-
-    if (new Date(entry.expiresAt) < new Date()) {
-      await this.db.matchQueueEntry.update({
-        where: { id: entry.id },
-        data: { status: 'EXPIRED' },
-      });
-      return { status: 'IDLE' };
-    }
 
     // Poll-driven matching: each status check attempts a match
     const pact = await this.tryMatch(userId, entry.id);
@@ -326,6 +322,14 @@ export class MatchingService {
       profile,
       reliabilityScore: stats?.reliabilityScore ?? 100,
     };
+  }
+
+  /** Marks the user's waiting entries past their expiry as EXPIRED. */
+  private expireStaleEntries(userId: string) {
+    return this.db.matchQueueEntry.updateMany({
+      where: { userId, status: 'WAITING', expiresAt: { lte: new Date() } },
+      data: { status: 'EXPIRED' },
+    });
   }
 
   private async isVerified(userId: string): Promise<boolean> {
