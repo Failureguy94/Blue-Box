@@ -21,9 +21,22 @@ const QUEUE_TTL_DAYS = 7;
 const REVEAL_ELIGIBLE_DAYS = 30;
 /** Minimum compatibility score (0–100) required to form a pact. */
 const MIN_MATCH_SCORE = 40;
+/** Partners' clocks may differ by at most this much. */
+export const MAX_TIMEZONE_GAP_MINUTES = 3 * 60;
+/**
+ * Partners must share at least this much study time a day, or the whole of
+ * the shorter window when it is shorter than this.
+ */
+export const MIN_SHARED_STUDY_MINUTES = 60;
 
 /** Thrown inside the pact transaction to roll it back when a race is lost. */
 class MatchClaimLostError extends Error {}
+
+interface PairFit {
+  score: number;
+  /** False when a hard rule (timezone gap, shared study time) fails. */
+  eligible: boolean;
+}
 
 interface Candidate {
   entryId: string;
@@ -34,7 +47,8 @@ interface Candidate {
 
 /**
  * Matching model (MVP hypothesis — see PRD §6):
- *   Hard filter : both identity-verified, opposite gender, no active pact
+ *   Hard filter : both identity-verified, opposite gender, no active pact,
+ *                 at most 3h apart, at least 1h of shared study time a day
  *   Scored      : timezone proximity   (30%)
  *                 schedule overlap     (30%)
  *                 goal similarity      (20%)
@@ -161,7 +175,8 @@ export class MatchingService {
       // Hard filter: candidate must not already be in a pact
       if (await this.findActivePact(candidate.userId)) continue;
 
-      const score = this.compatibilityScore(me, candidate);
+      const { score, eligible } = this.assessPair(me, candidate);
+      if (!eligible) continue;
       if (score >= MIN_MATCH_SCORE && (!best || score > best.score)) {
         best = { candidate, score };
       }
@@ -172,12 +187,14 @@ export class MatchingService {
     return this.createPact(me, best.candidate, best.score);
   }
 
-  private compatibilityScore(a: Candidate, b: Candidate): number {
+  private assessPair(a: Candidate, b: Candidate): PairFit {
     const offsetA = timezoneOffsetMinutes(a.profile.timezone);
     const offsetB = timezoneOffsetMinutes(b.profile.timezone);
 
+    const timezoneGap = Math.abs(offsetA - offsetB);
+
     // Timezone proximity: 0 offset → 1.0, 12h apart → 0.0
-    const timezoneScore = Math.max(0, 1 - Math.abs(offsetA - offsetB) / 720);
+    const timezoneScore = Math.max(0, 1 - timezoneGap / 720);
 
     // Real-time schedule overlap (each window converted from its owner's
     // local time), relative to the shorter window
@@ -221,7 +238,11 @@ export class MatchingService {
       goalScore * 20 +
       reliabilityScore * 20;
 
-    return Math.round(score * 10) / 10;
+    const eligible =
+      timezoneGap <= MAX_TIMEZONE_GAP_MINUTES &&
+      overlap >= Math.min(MIN_SHARED_STUDY_MINUTES, shorterWindow);
+
+    return { score: Math.round(score * 10) / 10, eligible };
   }
 
   private goalSimilarity(goalA: string, goalB: string): number {
