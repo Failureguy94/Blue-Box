@@ -66,10 +66,18 @@ Examples:
 
 ### Matching
 
-The initial matcher should consider:
+Partners must meet every hard rule:
 
+- Both identity-verified
 - Opposite gender
-- Timezone compatibility
+- Time zones at most 3 hours apart
+- At least 1 hour of shared study time a day, compared in real time (or the
+  whole of the shorter window, if it is under an hour). Windows may run past
+  midnight.
+
+Among eligible partners, the matcher ranks by:
+
+- Timezone proximity
 - Study schedule overlap
 - Goal similarity
 - Reliability compatibility
