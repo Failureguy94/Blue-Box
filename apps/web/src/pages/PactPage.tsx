@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
+import { formatWindow } from "../lib/schedule";
 import { getSocket } from "../lib/socket";
 import {
   REACTION_LABELS,
@@ -11,12 +12,6 @@ import {
 } from "../lib/types";
 import { useAuth } from "../context/AuthContext";
 import AnonymousMark from "../components/AnonymousMark";
-
-function minutesToTime(min: number): string {
-  const h = String(Math.floor(min / 60)).padStart(2, "0");
-  const m = String(min % 60).padStart(2, "0");
-  return `${h}:${m}`;
-}
 
 function describeEvent(e: PactEvent): string {
   switch (e.type) {
@@ -291,8 +286,7 @@ export default function PactPage() {
             <li>
               <span>Studies</span>
               <span className="when" style={{ color: "var(--text)" }}>
-                {minutesToTime(p.scheduleStartMinutes)}–{minutesToTime(p.scheduleEndMinutes)} ·{" "}
-                {p.timezone}
+                {formatWindow(p.scheduleStartMinutes, p.scheduleEndMinutes)} · {p.timezone}
               </span>
             </li>
             <li>
