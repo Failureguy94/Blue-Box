@@ -48,7 +48,9 @@ interface Candidate {
 /**
  * Matching model (MVP hypothesis — see PRD §6):
  *   Hard filter : both identity-verified, opposite gender, no active pact,
- *                 at most 3h apart, at least 1h of shared study time a day
+ *                 never a past partner or anyone either side reported,
+ *                 at most 3h apart in timezone, at least 1h of shared
+ *                 study time a day
  *   Scored      : timezone proximity   (30%)
  *                 schedule overlap     (30%)
  *                 goal similarity      (20%)
@@ -153,10 +155,12 @@ export class MatchingService {
     const me = await this.loadCandidate(userId, entryId);
     if (!me) return null;
 
+    const excluded = await this.excludedPartnerIds(userId);
+
     const waiting = await this.db.matchQueueEntry.findMany({
       where: {
         status: 'WAITING',
-        userId: { not: userId },
+        userId: { notIn: [userId, ...excluded] },
         expiresAt: { gt: new Date() },
         user: { identityVerification: { status: 'APPROVED' } },
       },
@@ -343,6 +347,37 @@ export class MatchingService {
       profile,
       reliabilityScore: stats?.reliabilityScore ?? 100,
     };
+  }
+
+  /**
+   * Users this user must never be paired with: anyone they have shared a
+   * pact with (however it ended), and anyone who reported them or whom they
+   * reported, whatever the outcome of the report.
+   */
+  private async excludedPartnerIds(userId: string): Promise<string[]> {
+    const [pacts, reports] = await Promise.all([
+      this.db.pact.findMany({
+        where: { OR: [{ userAId: userId }, { userBId: userId }] },
+        select: { userAId: true, userBId: true },
+      }),
+      this.db.report.findMany({
+        where: {
+          OR: [{ reporterUserId: userId }, { reportedUserId: userId }],
+        },
+        select: { reporterUserId: true, reportedUserId: true },
+      }),
+    ]);
+
+    const ids = new Set<string>();
+    for (const p of pacts) {
+      ids.add(p.userAId === userId ? p.userBId : p.userAId);
+    }
+    for (const r of reports) {
+      ids.add(
+        r.reporterUserId === userId ? r.reportedUserId : r.reporterUserId,
+      );
+    }
+    return [...ids];
   }
 
   /** Marks the user's waiting entries past their expiry as EXPIRED. */
