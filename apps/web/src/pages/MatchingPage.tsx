@@ -9,8 +9,8 @@ const POLL_MS = 10_000;
 const FACTORS = [
   "Both partners verified with a live selfie",
   "Opposite-gender pairing (MVP hypothesis)",
-  "Timezone compatibility",
-  "Study schedule overlap",
+  "At most 3 hours apart in time zone",
+  "At least an hour of shared study time each day",
   "Goal similarity",
   "Reliability compatibility"
 ];
