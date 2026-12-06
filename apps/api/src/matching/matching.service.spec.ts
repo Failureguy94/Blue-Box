@@ -74,7 +74,11 @@ describe('MatchingService.joinQueue', () => {
         findUnique: jest.fn(() => Promise.resolve({ status: 'APPROVED' })),
       },
       accountabilityStats: { findUnique: jest.fn(() => Promise.resolve(null)) },
-      pact: { findFirst: jest.fn(() => Promise.resolve(null)) },
+      pact: {
+        findFirst: jest.fn(() => Promise.resolve(null)),
+        findMany: jest.fn(() => Promise.resolve([])),
+      },
+      report: { findMany: jest.fn(() => Promise.resolve([])) },
       matchQueueEntry: {
         updateMany: jest.fn(() => {
           calls.push('expire');
@@ -112,7 +116,7 @@ describe('MatchingService.joinQueue', () => {
 });
 
 describe('MatchingService.assessPair', () => {
-  const person = (timezone: string, start: string, end: string) => {
+  const person = (timezone: string, start: string, end: string, age = 20) => {
     const toMin = (t: string) => {
       const [h, m] = t.split(':').map(Number);
       return h * 60 + m;
@@ -122,6 +126,7 @@ describe('MatchingService.assessPair', () => {
       entryId: timezone,
       reliabilityScore: 100,
       profile: {
+        age,
         timezone,
         scheduleStartMinutes: toMin(start),
         scheduleEndMinutes: toMin(end),
@@ -188,5 +193,51 @@ describe('MatchingService.assessPair', () => {
       person('Asia/Tokyo', '21:00', '01:00'),
     );
     expect(fit.eligible).toBe(false);
+  });
+});
+
+describe('MatchingService excluded partners', () => {
+  it('never offers a past partner or anyone either side reported', async () => {
+    const db = {
+      identityVerification: {
+        findUnique: jest.fn(() => Promise.resolve({ status: 'APPROVED' })),
+      },
+      anonymousProfile: { findUnique: jest.fn(() => Promise.resolve({})) },
+      accountabilityStats: { findUnique: jest.fn(() => Promise.resolve(null)) },
+      pact: {
+        findMany: jest.fn(() =>
+          Promise.resolve([
+            { userAId: 'me', userBId: 'ex-partner' },
+            { userAId: 'old-partner', userBId: 'me' },
+          ]),
+        ),
+      },
+      report: {
+        findMany: jest.fn(() =>
+          Promise.resolve([
+            { reporterUserId: 'me', reportedUserId: 'harasser' },
+            { reporterUserId: 'accuser', reportedUserId: 'me' },
+          ]),
+        ),
+      },
+      matchQueueEntry: { findMany: jest.fn(() => Promise.resolve([])) },
+    };
+    const service = new MatchingService(db as never, {} as never);
+    const tryMatch = (
+      service as unknown as {
+        tryMatch: (userId: string, entryId: string) => Promise<unknown>;
+      }
+    ).tryMatch.bind(service);
+
+    await tryMatch('me', 'my-entry');
+
+    const where = (
+      db.matchQueueEntry.findMany.mock.calls[0] as unknown as [
+        { where: { userId: { notIn: string[] } } },
+      ]
+    )[0].where;
+    expect([...where.userId.notIn].sort()).toEqual(
+      ['accuser', 'ex-partner', 'harasser', 'me', 'old-partner'].sort(),
+    );
   });
 });
