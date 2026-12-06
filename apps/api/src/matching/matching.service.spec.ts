@@ -110,3 +110,83 @@ describe('MatchingService.joinQueue', () => {
     expect(result).toEqual({ status: 'WAITING', entry: { id: 'new-entry' } });
   });
 });
+
+describe('MatchingService.assessPair', () => {
+  const person = (timezone: string, start: string, end: string) => {
+    const toMin = (t: string) => {
+      const [h, m] = t.split(':').map(Number);
+      return h * 60 + m;
+    };
+    return {
+      userId: timezone,
+      entryId: timezone,
+      reliabilityScore: 100,
+      profile: {
+        timezone,
+        scheduleStartMinutes: toMin(start),
+        scheduleEndMinutes: toMin(end),
+        studyGoal: 'JEE Advanced 2027',
+      },
+    };
+  };
+  const assess = (a: unknown, b: unknown) =>
+    (
+      new MatchingService({} as never, {} as never) as unknown as {
+        assessPair: (
+          a: unknown,
+          b: unknown,
+        ) => { score: number; eligible: boolean };
+      }
+    ).assessPair(a, b);
+
+  it('accepts partners in the same timezone who share study time', () => {
+    const fit = assess(
+      person('Asia/Kolkata', '18:00', '22:00'),
+      person('Asia/Kolkata', '19:00', '23:00'),
+    );
+    expect(fit.eligible).toBe(true);
+  });
+
+  it('rejects partners with no shared study time, however high the score', () => {
+    const fit = assess(
+      person('Asia/Kolkata', '06:00', '09:00'),
+      person('Asia/Kolkata', '18:00', '22:00'),
+    );
+    expect(fit.score).toBeGreaterThanOrEqual(40);
+    expect(fit.eligible).toBe(false);
+  });
+
+  it('rejects partners who share under an hour', () => {
+    const fit = assess(
+      person('Asia/Kolkata', '18:00', '20:30'),
+      person('Asia/Kolkata', '20:00', '23:00'),
+    );
+    expect(fit.eligible).toBe(false);
+  });
+
+  it('accepts a short window wholly inside the partner’s window', () => {
+    const fit = assess(
+      person('Asia/Kolkata', '20:00', '20:45'),
+      person('Asia/Kolkata', '18:00', '23:00'),
+    );
+    expect(fit.eligible).toBe(true);
+  });
+
+  it('accepts a nearby timezone when the real times overlap', () => {
+    // 18:00–22:00 IST is 16:30–20:30 in Dubai (UTC+4).
+    const fit = assess(
+      person('Asia/Kolkata', '18:00', '22:00'),
+      person('Asia/Dubai', '17:00', '21:00'),
+    );
+    expect(fit.eligible).toBe(true);
+  });
+
+  it('rejects partners more than 3 hours apart even if the times overlap', () => {
+    // 18:00–22:00 IST is 21:30–01:30 in Tokyo (UTC+9), 3.5 hours ahead.
+    const fit = assess(
+      person('Asia/Kolkata', '18:00', '22:00'),
+      person('Asia/Tokyo', '21:00', '01:00'),
+    );
+    expect(fit.eligible).toBe(false);
+  });
+});
