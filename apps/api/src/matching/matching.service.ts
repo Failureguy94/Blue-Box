@@ -8,6 +8,10 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { NotificationsService } from '../websocket/notifications.service.js';
 import { timezoneOffsetMinutes } from '../common/utils/date.util.js';
+import {
+  dailyOverlapMinutes,
+  windowLength,
+} from '../common/utils/schedule.util.js';
 
 type PrismaDelegate = any;
 
@@ -173,28 +177,37 @@ export class MatchingService {
   }
 
   private compatibilityScore(a: Candidate, b: Candidate): number {
-    // Timezone proximity: 0 offset → 1.0, 12h apart → 0.0
-    const offsetDiff = Math.abs(
-      timezoneOffsetMinutes(a.profile.timezone) -
-        timezoneOffsetMinutes(b.profile.timezone),
-    );
-    const timezoneScore = Math.max(0, 1 - offsetDiff / 720);
+    const offsetA = timezoneOffsetMinutes(a.profile.timezone);
+    const offsetB = timezoneOffsetMinutes(b.profile.timezone);
 
-    // Schedule overlap relative to the shorter window
-    const overlapStart = Math.max(
-      a.profile.scheduleStartMinutes,
-      b.profile.scheduleStartMinutes,
+    // Timezone proximity: 0 offset → 1.0, 12h apart → 0.0
+    const timezoneScore = Math.max(0, 1 - Math.abs(offsetA - offsetB) / 720);
+
+    // Real-time schedule overlap (each window converted from its owner's
+    // local time), relative to the shorter window
+    const overlap = dailyOverlapMinutes(
+      {
+        startMinutes: a.profile.scheduleStartMinutes,
+        endMinutes: a.profile.scheduleEndMinutes,
+        utcOffsetMinutes: offsetA,
+      },
+      {
+        startMinutes: b.profile.scheduleStartMinutes,
+        endMinutes: b.profile.scheduleEndMinutes,
+        utcOffsetMinutes: offsetB,
+      },
     );
-    const overlapEnd = Math.min(
-      a.profile.scheduleEndMinutes,
-      b.profile.scheduleEndMinutes,
-    );
-    const overlap = Math.max(0, overlapEnd - overlapStart);
     const shorterWindow = Math.min(
-      a.profile.scheduleEndMinutes - a.profile.scheduleStartMinutes,
-      b.profile.scheduleEndMinutes - b.profile.scheduleStartMinutes,
+      windowLength(
+        a.profile.scheduleStartMinutes,
+        a.profile.scheduleEndMinutes,
+      ),
+      windowLength(
+        b.profile.scheduleStartMinutes,
+        b.profile.scheduleEndMinutes,
+      ),
     );
-    const scheduleScore = shorterWindow > 0 ? overlap / shorterWindow : 0;
+    const scheduleScore = overlap / shorterWindow;
 
     // Goal similarity: token overlap of the goal strings
     const goalScore = this.goalSimilarity(

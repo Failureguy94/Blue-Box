@@ -50,10 +50,11 @@ export class CreateProfileDto {
 
   @ApiProperty({
     example: 1260,
-    description: 'Study window end, minutes from midnight local time',
+    description:
+      'Study window end, minutes from midnight local time. At or before the start means the window runs past midnight.',
   })
   @IsInt()
-  @Min(1)
+  @Min(0)
   @Max(1440)
   scheduleEndMinutes!: number;
 
