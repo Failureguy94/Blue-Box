@@ -70,6 +70,9 @@ Partners must meet every hard rule:
 
 - Both identity-verified
 - Opposite gender
+- Never paired before, whatever ended the previous pact
+- No report between them in either direction, whatever its outcome
+- Ages at most 4 years apart (ages are checked at identity verification)
 - Time zones at most 3 hours apart
 - At least 1 hour of shared study time a day, compared in real time (or the
   whole of the shorter window, if it is under an hour). Windows may run past
