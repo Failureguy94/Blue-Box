@@ -112,6 +112,8 @@ export interface PactHistoryItem {
   endReason: string;
   /** You ended it (or, for GHOSTED, you were the one who went quiet). */
   endedByMe: boolean;
+  /** You blocked this partner. */
+  blockedByMe: boolean;
   partnerAnonymousCode: string;
   partnerStudyGoal: string;
 }
@@ -251,4 +253,26 @@ export interface TodayPlan {
 export function describePlanTask(t: Pick<PlanTask, "subject" | "kind" | "quantity">): string {
   const k = PLAN_TASK_KINDS[t.kind];
   return `${t.quantity} ${t.quantity === 1 ? k.one : k.many} · ${t.subject}`;
+}
+
+export type ReportAction = "DISMISS" | "WARN" | "END_PACT" | "SUSPEND";
+type Side = "reporter" | "reported" | null;
+
+export interface ReportForReview {
+  id: string;
+  reason: string;
+  details: string;
+  createdAt: string;
+  priorReports: number;
+  reporter: { anonymousCode: string; bio: string; studyGoal: string } | null;
+  reported: {
+    anonymousCode?: string;
+    bio?: string;
+    studyGoal?: string;
+    status: string | null;
+  };
+  pact: { id: string; status: string; startedAt: string } | null;
+  events: { type: string; createdAt: string; by: Side; metadata: Record<string, unknown> | null }[];
+  reactions: { type: string; createdAt: string; by: Side }[];
+  planSubjects: { by: Side; date: string; subject: string }[];
 }

@@ -208,3 +208,59 @@ describe('PactsService.endPact', () => {
     expect(ended.endReason).not.toBe('GHOSTED');
   });
 });
+
+describe('PactsService.blockPartner', () => {
+  function makeBlockDb(status: string) {
+    const blocks: { blockerId: string; blockedId: string }[] = [];
+    return {
+      blocks,
+      pact: {
+        findUnique: jest.fn(() => Promise.resolve({ ...PACT, status })),
+        update: jest.fn(({ data }: { data: Record<string, unknown> }) =>
+          Promise.resolve({ ...PACT, ...data }),
+        ),
+      },
+      pactEvent: { create: jest.fn(() => Promise.resolve({})) },
+      block: {
+        createMany: jest.fn(
+          ({ data }: { data: { blockerId: string; blockedId: string }[] }) => {
+            blocks.push(...data);
+            return Promise.resolve({ count: data.length });
+          },
+        ),
+      },
+    };
+  }
+  const makeBlockService = (db: ReturnType<typeof makeBlockDb>) =>
+    new PactsService(
+      db as never,
+      {} as never,
+      { notifyUser: jest.fn() } as never,
+      {} as never,
+    );
+
+  it('blocks the partner and ends a live pact as SAFETY', async () => {
+    const db = makeBlockDb('ACTIVE');
+
+    const result = await makeBlockService(db).blockPartner('me', 'p1');
+
+    expect(result).toEqual({ blocked: true, endedPact: true });
+    expect(db.blocks).toEqual([{ blockerId: 'me', blockedId: 'partner' }]);
+    expect(db.pactEvent.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          metadata: { reason: 'USER_LEFT', leaveReason: 'SAFETY' },
+        }),
+      }),
+    );
+  });
+
+  it('can block a past partner without touching the ended pact', async () => {
+    const db = makeBlockDb('ENDED');
+
+    const result = await makeBlockService(db).blockPartner('me', 'p1');
+
+    expect(result).toEqual({ blocked: true, endedPact: false });
+    expect(db.pact.update).not.toHaveBeenCalled();
+  });
+});

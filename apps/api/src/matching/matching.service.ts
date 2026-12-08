@@ -380,7 +380,7 @@ export class MatchingService {
    * reported, whatever the outcome of the report.
    */
   private async excludedPartnerIds(userId: string): Promise<string[]> {
-    const [pacts, reports] = await Promise.all([
+    const [pacts, reports, blocks] = await Promise.all([
       this.db.pact.findMany({
         where: { OR: [{ userAId: userId }, { userBId: userId }] },
         select: { userAId: true, userBId: true },
@@ -390,6 +390,10 @@ export class MatchingService {
           OR: [{ reporterUserId: userId }, { reportedUserId: userId }],
         },
         select: { reporterUserId: true, reportedUserId: true },
+      }),
+      this.db.block.findMany({
+        where: { OR: [{ blockerId: userId }, { blockedId: userId }] },
+        select: { blockerId: true, blockedId: true },
       }),
     ]);
 
@@ -401,6 +405,9 @@ export class MatchingService {
       ids.add(
         r.reporterUserId === userId ? r.reportedUserId : r.reporterUserId,
       );
+    }
+    for (const b of blocks) {
+      ids.add(b.blockerId === userId ? b.blockedId : b.blockerId);
     }
     return [...ids];
   }

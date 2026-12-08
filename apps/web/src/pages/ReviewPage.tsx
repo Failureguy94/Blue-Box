@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import BoxMark from "../components/BoxMark";
+import ReportReviewList from "../components/ReportReviewList";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { isModerator, type PendingVerification } from "../lib/types";
@@ -100,6 +101,7 @@ export default function ReviewPage() {
   const { user } = useAuth();
   const [items, setItems] = useState<PendingVerification[] | null>(null);
   const [error, setError] = useState("");
+  const [tab, setTab] = useState<"verification" | "reports">("verification");
 
   const load = useCallback(async () => {
     try {
@@ -125,20 +127,47 @@ export default function ReviewPage() {
       </header>
       <main>
         <span className="eyebrow">Moderation</span>
-        <h1 style={{ fontSize: "1.7rem", marginTop: "0.2rem" }}>Verification review</h1>
-        <p className="muted" style={{ maxWidth: "60ch" }}>
-          Approve only a live photo of a real person doing the requested gesture, who plausibly
-          matches the claimed age and gender. Rejected selfies are deleted immediately.
-        </p>
-
-        {error && <p className="error-text">{error}</p>}
-        {items && items.length === 0 && <p className="muted">Nothing waiting for review.</p>}
-
-        <div className="review-list">
-          {items?.map((item) => (
-            <ReviewItem key={item.id} item={item} onDone={() => void load()} />
-          ))}
+        <h1 style={{ fontSize: "1.7rem", marginTop: "0.2rem" }}>
+          {tab === "verification" ? "Verification review" : "Reports"}
+        </h1>
+        <div className="row" role="tablist" style={{ marginBottom: "1rem" }}>
+          <button
+            role="tab"
+            aria-selected={tab === "verification"}
+            className={tab === "verification" ? undefined : "secondary"}
+            onClick={() => setTab("verification")}
+          >
+            Identity verification
+          </button>
+          <button
+            role="tab"
+            aria-selected={tab === "reports"}
+            className={tab === "reports" ? undefined : "secondary"}
+            onClick={() => setTab("reports")}
+          >
+            Reports
+          </button>
         </div>
+
+        {tab === "reports" ? (
+          <ReportReviewList />
+        ) : (
+          <>
+            <p className="muted" style={{ maxWidth: "60ch" }}>
+              Approve only a live photo of a real person doing the requested gesture, who plausibly
+              matches the claimed age and gender. Rejected selfies are deleted immediately.
+            </p>
+
+            {error && <p className="error-text">{error}</p>}
+            {items && items.length === 0 && <p className="muted">Nothing waiting for review.</p>}
+
+            <div className="review-list">
+              {items?.map((item) => (
+                <ReviewItem key={item.id} item={item} onDone={() => void load()} />
+              ))}
+            </div>
+          </>
+        )}
       </main>
     </div>
   );

@@ -24,6 +24,7 @@ export default function DashboardPage() {
   const [justCheckedIn, setJustCheckedIn] = useState(false);
   const [error, setError] = useState("");
   const [nudged, setNudged] = useState(false);
+  const [warned, setWarned] = useState(false);
 
   const loadAll = useCallback(async () => {
     const [s, t, h, p] = await Promise.allSettled([
@@ -56,9 +57,12 @@ export default function DashboardPage() {
     events.forEach((e) => socket.on(e, refresh));
     const onNudge = () => setNudged(true);
     socket.on("partner:nudge", onNudge);
+    const onWarning = () => setWarned(true);
+    socket.on("moderation:warning", onWarning);
     return () => {
       events.forEach((e) => socket.off(e, refresh));
       socket.off("partner:nudge", onNudge);
+      socket.off("moderation:warning", onWarning);
     };
   }, [loadAll]);
 
@@ -111,6 +115,13 @@ export default function DashboardPage() {
         )}
       </div>
       <VerifyPrompt />
+      {warned && (
+        <div className="card nudge-banner" role="alert">
+          <strong>A moderator issued a warning about your behaviour in a pact.</strong> Blue-Box is
+          for quiet accountability: no pressure to reveal, no contact details, no harassment.
+          Another report may lead to suspension.
+        </div>
+      )}
       {nudged && today?.status !== "COMPLETED" && (
         <div className="card nudge-banner" role="status">
           <strong>Your partner nudged you.</strong> They're waiting to see you show up today.

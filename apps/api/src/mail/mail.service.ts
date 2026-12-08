@@ -146,6 +146,17 @@ export class MailService {
     );
   }
 
+  /** A moderator warning after a report. Never says who reported. */
+  sendModerationWarning(email: string): Promise<boolean> {
+    return this.send(
+      email,
+      'A warning about your Blue-Box pact',
+      `<p>A moderator reviewed a report about your behaviour in a pact and issued a warning.</p>` +
+        `<p>Blue-Box is for quiet accountability: no pressure to reveal, no contact details, no harassment. Another report may lead to suspension.</p>`,
+      'moderation warning',
+    );
+  }
+
   sendNudge(email: string): Promise<boolean> {
     return this.send(
       email,

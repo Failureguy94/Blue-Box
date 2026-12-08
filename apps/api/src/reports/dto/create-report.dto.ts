@@ -24,3 +24,16 @@ export class CreateReportDto {
   @MaxLength(1000)
   details?: string;
 }
+
+export enum ReportActionDto {
+  DISMISS = 'DISMISS',
+  WARN = 'WARN',
+  END_PACT = 'END_PACT',
+  SUSPEND = 'SUSPEND',
+}
+
+export class ReviewReportDto {
+  @ApiProperty({ enum: ReportActionDto })
+  @IsEnum(ReportActionDto)
+  action!: ReportActionDto;
+}
