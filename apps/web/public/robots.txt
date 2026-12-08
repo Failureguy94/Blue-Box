@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /matching
+Disallow: /pact
+Disallow: /profile
+Disallow: /report
+Disallow: /verify
+Disallow: /review
+Disallow: /onboarding
+Disallow: /auth/
+
+Sitemap: https://blue-box-web.vercel.app/sitemap.xml

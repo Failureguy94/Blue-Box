@@ -1,4 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/(login|register|forgot-password|reset-password|auth/callback|onboarding|review|dashboard|matching|pact|profile|report|verify)",
+      "destination": "/app.html"
+    }
+  ]
 }

@@ -1,0 +1,17 @@
+# Blue-Box
+
+> Blue-Box is an anonymous study-accountability web app for students preparing for hard exams: JEE, NEET, UPSC, GATE, CAT and campus placements. It pairs you with one anonymous study partner, and every day you both see whether the other showed up. No photos, no chat, no browsing.
+
+## How it works
+
+- You set a study goal, a study window and a daily target. Matching weighs time zone, schedule overlap and goal.
+- You're paired with one partner at a time. Profiles are anonymous: you see their goal, schedule, streak, reliability and completed sessions, not their name or face.
+- Every day: set your bar, run focus sessions, and check in. Your partner sees whether you showed up, and you see whether they did.
+- There is no chat. Partners communicate through reactions and progress updates only.
+- Identity is optional. After 30 days in a pact, a reveal becomes possible, and it happens only if both partners independently agree.
+- Matching and reveal are for adults (18+). Profiles are identity-verified before matching.
+
+## Links
+
+- [Home](https://blue-box-web.vercel.app/)
+- [Sign up](https://blue-box-web.vercel.app/register)
