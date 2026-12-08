@@ -1620,6 +1620,11 @@ input[type="range"]::-moz-range-thumb {
 }
 
 /* Shown on the dashboard when the partner taps "Nudge" */
+.study-together-banner {
+  border-left: 3px solid var(--ink);
+  margin-bottom: 1rem;
+}
+
 .nudge-banner {
   border-left: 4px solid var(--ink);
 }

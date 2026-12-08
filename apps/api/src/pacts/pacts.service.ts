@@ -75,6 +75,31 @@ export class PactsService {
       select: { startedAt: true, plannedMinutes: true },
     });
 
+    // Time both partners were in a focus session together, last 7 days.
+    // Each completed session stores its overlap; take the larger side so a
+    // partner who never completes sessions doesn't hide the shared time.
+    const since = new Date(Date.now() - 7 * 24 * 60 * 60_000);
+    const together: {
+      userId: string;
+      _sum: { overlapMinutes: number | null };
+    }[] = await this.db.studySession.groupBy({
+      by: ['userId'],
+      where: {
+        pactId: pact.id,
+        status: 'COMPLETED',
+        endedAt: { gte: since },
+      },
+      _sum: { overlapMinutes: true },
+    });
+    const togetherMinutesThisWeek = Math.max(
+      0,
+      ...together.map((t) => t._sum.overlapMinutes ?? 0),
+    );
+    const myActiveSession = !!(await this.db.studySession.findFirst({
+      where: { userId, status: 'ACTIVE' },
+      select: { id: true },
+    }));
+
     const revealed = pact.status === 'REVEALED';
     const revealedIdentity = revealed
       ? await this.db.user.findUnique({
@@ -106,6 +131,8 @@ export class PactsService {
       // Only the user's OWN consent is ever exposed (PRD: a decline must
       // not reveal the partner's choice).
       myRevealConsent: myConsent?.consent ?? null,
+      togetherMinutesThisWeek,
+      myActiveSession,
       nudgedToday,
       canNudge: !nudgedToday && NUDGEABLE_TODAY.includes(partnerTodayStatus),
       partner: {

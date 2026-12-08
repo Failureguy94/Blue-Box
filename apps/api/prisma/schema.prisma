@@ -365,6 +365,8 @@ model StudySession {
   endedAt          DateTime?
   plannedMinutes   Int
   completedMinutes Int                @default(0)
+  /// Minutes this session overlapped the pact partner's focus sessions.
+  overlapMinutes   Int                @default(0)
   status           StudySessionStatus @default(ACTIVE)
   createdAt        DateTime           @default(now())
 

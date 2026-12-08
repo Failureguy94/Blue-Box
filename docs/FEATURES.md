@@ -108,6 +108,12 @@ Priority: P1
 
 Each day a user may set up to 3 concrete tasks (amount, kind such as questions, chapters, pages, lectures, mock tests or revision, and a subject of up to 30 characters). The partner sees the tasks and the ticks. The plan is editable until the day is checked in; ticking stays open all day. Subjects may not contain contact details (phone numbers, emails, links, @handles or "find me on <app>"); the same filter applies to bios and study goals.
 
+### 5b. Studying Together
+
+Priority: P2
+
+When a focus session completes, Blue-Box records how many of its minutes overlapped the partner's focus sessions (never more than the minutes studied). The pact page shows "Studied together in the last 7 days" and a live timer while the partner is studying; the dashboard invites you to start a session while your partner is in one. This is shown as a figure only and doesn't affect reliability.
+
 ### 6. Daily Check-In
 
 Priority: P0

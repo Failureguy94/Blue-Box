@@ -9,6 +9,7 @@ import CheckInStrip from "../components/CheckInStrip";
 import AnonymousMark from "../components/AnonymousMark";
 import RestDays from "../components/RestDays";
 import TodayPlan from "../components/TodayPlan";
+import LiveElapsed from "../components/LiveElapsed";
 import type { Stats, TodayCheckIn, CheckInRecord, ActivePact } from "../lib/types";
 
 export default function DashboardPage() {
@@ -103,6 +104,13 @@ export default function DashboardPage() {
       {nudged && today?.status !== "COMPLETED" && (
         <div className="card nudge-banner" role="status">
           <strong>Your partner nudged you.</strong> They're waiting to see you show up today.
+        </div>
+      )}
+      {pact?.partner.activeSession && !pact.myActiveSession && (
+        <div className="card study-together-banner" role="status">
+          <strong>Your partner is studying right now</strong> (
+          <LiveElapsed since={pact.partner.activeSession.startedAt} />
+          ). Start a focus session to study together.
         </div>
       )}
       <StatTiles stats={stats} />
