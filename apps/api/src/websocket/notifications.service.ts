@@ -8,6 +8,7 @@ export type PartnerEvent =
   | 'partner:reaction'
   | 'partner:nudge'
   | 'partner:rest_day'
+  | 'pact:week_completed'
   | 'pact:created'
   | 'pact:at_risk'
   | 'pact:ended'

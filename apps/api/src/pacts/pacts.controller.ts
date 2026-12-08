@@ -17,7 +17,9 @@ import {
   SendReactionDto,
   RevealConsentDto,
   EndPactDto,
+  WeeklyReviewDecisionBodyDto,
 } from './dto/pact.dto.js';
+import { WeeklyReviewService } from './weekly-review.service.js';
 import { CurrentUser } from '../auth/decorators/index.js';
 import { VerificationService } from '../verification/verification.service.js';
 import { sendPhoto } from '../verification/verification.controller.js';
@@ -29,6 +31,7 @@ export class PactsController {
   constructor(
     private readonly pactsService: PactsService,
     private readonly verification: VerificationService,
+    private readonly weeklyReviews: WeeklyReviewService,
   ) {}
 
   @Get(':id/partner-photo')
@@ -84,6 +87,32 @@ export class PactsController {
     @Body() dto: SendReactionDto,
   ) {
     return this.pactsService.sendReaction(userId, pactId, dto);
+  }
+
+  @Get(':id/weekly-review')
+  @ApiOperation({ summary: 'How the last pact week went, and your decision' })
+  getWeeklyReview(
+    @CurrentUser('id') userId: string,
+    @Param('id') pactId: string,
+  ) {
+    return this.weeklyReviews.getReview(userId, pactId);
+  }
+
+  @Post(':id/weekly-review')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Continue or end after a pact week' })
+  decideWeeklyReview(
+    @CurrentUser('id') userId: string,
+    @Param('id') pactId: string,
+    @Body() dto: WeeklyReviewDecisionBodyDto,
+  ) {
+    return this.weeklyReviews.decide(
+      userId,
+      pactId,
+      dto.weekIndex,
+      dto.decision,
+      dto.reason,
+    );
   }
 
   @Post(':id/nudge')

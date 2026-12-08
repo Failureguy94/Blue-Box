@@ -16,6 +16,7 @@
 export const JOB_LOCK_KEYS = {
   closeOut: 7_301_001,
   reminders: 7_301_002,
+  weeklySummary: 7_301_003,
 } as const;
 
 /** Longest a job may hold its lock (and its pinned connection). */

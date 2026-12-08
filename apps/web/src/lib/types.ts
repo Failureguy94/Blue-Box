@@ -191,3 +191,23 @@ export const END_PACT_REASONS: Record<EndPactReason, string> = {
   SAFETY: "I don't feel safe",
   OTHER: "Something else"
 };
+
+export interface WeekTally {
+  completed: number;
+  missed: number;
+  rested: number;
+  studyMinutes: number;
+}
+
+export interface WeeklyReview {
+  pactId: string;
+  weekIndex: number;
+  from: string;
+  to: string;
+  daysIntoNextWeek: number;
+  me: WeekTally;
+  partner: WeekTally;
+  decision: "CONTINUE" | "END" | null;
+  /** Show the card: undecided and within 3 days of the week ending. */
+  open: boolean;
+}

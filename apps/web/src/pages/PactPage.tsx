@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import WeeklyReviewCard from "../components/WeeklyReviewCard";
 import { api } from "../lib/api";
 import { formatWindow } from "../lib/schedule";
 import { getSocket } from "../lib/socket";
@@ -41,6 +42,8 @@ function describeEvent(e: PactEvent): string {
       return "Pact marked at-risk";
     case "PACT_ENDED":
       return "Pact ended";
+    case "WEEK_COMPLETED":
+      return `Week ${e.metadata?.weekIndex ? String(e.metadata.weekIndex) : ""} of the pact is done`;
     case "REST_DAY_DECLARED":
       return `Planned a rest day${e.metadata?.date ? ` on ${String(e.metadata.date)}` : ""}`;
     case "NUDGE_SENT":
@@ -139,6 +142,7 @@ export default function PactPage() {
       "partner:reaction",
       "partner:nudge",
       "partner:rest_day",
+      "pact:week_completed",
       "pact:at_risk",
       "pact:ended",
       "pact:revealed"
@@ -326,6 +330,8 @@ export default function PactPage() {
         </div>
         <span className={`tag ${statusTag}`}>{pact.status.replace("_", " ")}</span>
       </div>
+
+      <WeeklyReviewCard pactId={pact.id} onEnded={() => void loadAll()} />
 
       <div className="grid-2">
         <div className="card">

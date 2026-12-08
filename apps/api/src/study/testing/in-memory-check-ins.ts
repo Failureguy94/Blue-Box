@@ -1,7 +1,7 @@
 /**
  * Test-only, in-memory stand-in for the `dailyCheckIn` Prisma delegate.
  * Supports the where-clauses the study code uses: userId (value or {in}),
- * date (value or {lt, gte, in, startsWith}) and status (value or {in, not}).
+ * date (value or {lt, lte, gte, in, startsWith}) and status (value or {in, not}).
  */
 
 export type CheckInRow = {
@@ -16,7 +16,14 @@ export type CheckInRow = {
 type Where = {
   userId?: string | { in: string[] };
   date?:
-    string | { lt?: string; gte?: string; in?: string[]; startsWith?: string };
+    | string
+    | {
+        lt?: string;
+        lte?: string;
+        gte?: string;
+        in?: string[];
+        startsWith?: string;
+      };
   status?: string | { in?: string[]; not?: string };
 };
 
@@ -40,6 +47,7 @@ export function makeCheckInStore(rows: CheckInRow[] = []) {
     if (typeof date === 'string' && r.date !== date) return false;
     if (date && typeof date === 'object') {
       if (date.lt !== undefined && !(r.date < date.lt)) return false;
+      if (date.lte !== undefined && !(r.date <= date.lte)) return false;
       if (date.gte !== undefined && !(r.date >= date.gte)) return false;
       if (date.in && !date.in.includes(r.date)) return false;
       if (date.startsWith && !r.date.startsWith(date.startsWith)) return false;

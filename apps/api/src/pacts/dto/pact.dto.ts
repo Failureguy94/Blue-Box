@@ -1,4 +1,4 @@
-import { IsEnum, IsBoolean, IsOptional } from 'class-validator';
+import { IsEnum, IsBoolean, IsOptional, IsInt, Min } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 /** Predefined reactions — the only allowed partner communication in MVP. */
@@ -34,6 +34,30 @@ export enum EndPactReasonDto {
 
 export class EndPactDto {
   @ApiPropertyOptional({ enum: EndPactReasonDto })
+  @IsOptional()
+  @IsEnum(EndPactReasonDto)
+  reason?: EndPactReasonDto;
+}
+
+export enum WeeklyReviewDecisionDto {
+  CONTINUE = 'CONTINUE',
+  END = 'END',
+}
+
+export class WeeklyReviewDecisionBodyDto {
+  @ApiProperty({ example: 1, description: 'The week being reviewed (from 1)' })
+  @IsInt()
+  @Min(1)
+  weekIndex!: number;
+
+  @ApiProperty({ enum: WeeklyReviewDecisionDto })
+  @IsEnum(WeeklyReviewDecisionDto)
+  decision!: WeeklyReviewDecisionDto;
+
+  @ApiPropertyOptional({
+    enum: EndPactReasonDto,
+    description: 'Only used with END; defaults to NOT_A_FIT',
+  })
   @IsOptional()
   @IsEnum(EndPactReasonDto)
   reason?: EndPactReasonDto;

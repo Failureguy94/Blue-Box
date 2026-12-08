@@ -3,7 +3,8 @@
  * unique (userId, kind, date) index.
  */
 
-export type NotificationKind = 'STUDY_REMINDER' | 'NUDGE_SENT';
+export type NotificationKind =
+  'STUDY_REMINDER' | 'NUDGE_SENT' | 'WEEKLY_SUMMARY';
 
 type LogDelegate = {
   notificationLog: {
