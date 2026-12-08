@@ -7,10 +7,16 @@ import {
   Query,
   HttpCode,
   HttpStatus,
+  Delete,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { StudyService } from './study.service.js';
-import { StartSessionDto, CompleteSessionDto } from './dto/study.dto.js';
+import {
+  StartSessionDto,
+  CompleteSessionDto,
+  RestDayDto,
+} from './dto/study.dto.js';
+import { ParseDatePipe } from '../common/pipes/parse-date.pipe.js';
 import { CurrentUser } from '../auth/decorators/index.js';
 
 @ApiTags('Study')
@@ -82,6 +88,29 @@ export class StudyController {
   @ApiOperation({ summary: "Complete today's check-in" })
   completeCheckIn(@CurrentUser('id') userId: string) {
     return this.studyService.completeCheckIn(userId);
+  }
+
+  // ─── Rest Days ──────────────────────────────────────────
+
+  @Get('rest-days')
+  @ApiOperation({ summary: 'Upcoming rest days and how many are left' })
+  getRestDays(@CurrentUser('id') userId: string) {
+    return this.studyService.getRestDays(userId);
+  }
+
+  @Post('rest-days')
+  @ApiOperation({ summary: 'Plan a rest day (by the end of the day before)' })
+  declareRestDay(@CurrentUser('id') userId: string, @Body() dto: RestDayDto) {
+    return this.studyService.declareRestDay(userId, dto.date);
+  }
+
+  @Delete('rest-days/:date')
+  @ApiOperation({ summary: 'Cancel a future rest day' })
+  cancelRestDay(
+    @CurrentUser('id') userId: string,
+    @Param('date', new ParseDatePipe()) date: string,
+  ) {
+    return this.studyService.cancelRestDay(userId, date);
   }
 
   @Get('check-in/history')

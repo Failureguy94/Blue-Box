@@ -1,5 +1,6 @@
 import { CloseOutService } from './close-out.service';
 import { StudyService } from '../study/study.service';
+import { makeCheckInStore } from '../study/testing/in-memory-check-ins';
 
 type Row = { userId: string; date: string; status: string; pactId?: string };
 type Pact = {
@@ -17,14 +18,13 @@ type Pact = {
  * instance holding the advisory lock.
  */
 function makeDb(rows: Row[], pacts: Pact[], opts: { lockHeld?: boolean } = {}) {
-  const key = (w: { userId: string; date: string }) => `${w.userId}|${w.date}`;
-  const byKey = new Map(rows.map((r) => [key(r), { ...r }]));
+  const store = makeCheckInStore(rows);
   const events: { pactId: string; actorUserId: string; type: string }[] = [];
   const live = (p: Pact) =>
     ['ACTIVE', 'AT_RISK', 'REVEALED'].includes(p.status);
 
   const db = {
-    rows: byKey,
+    rows: store.rows,
     pacts,
     events,
     pact: {
@@ -62,54 +62,7 @@ function makeDb(rows: Row[], pacts: Pact[], opts: { lockHeld?: boolean } = {}) {
       ),
       findUnique: jest.fn(() => Promise.resolve({ timezone: 'Asia/Kolkata' })),
     },
-    dailyCheckIn: {
-      findMany: jest.fn(
-        ({
-          where,
-        }: {
-          where: { userId: { in: string[] }; date: { gte: string } };
-        }) =>
-          Promise.resolve(
-            [...byKey.values()].filter(
-              (r) =>
-                where.userId.in.includes(r.userId) && r.date >= where.date.gte,
-            ),
-          ),
-      ),
-      findFirst: jest.fn(
-        ({ where }: { where: { userId: string; date?: { lt: string } } }) => {
-          const candidates = [...byKey.values()]
-            .filter((r) => r.userId === where.userId)
-            .filter((r) => !where.date || r.date < where.date.lt)
-            .sort((a, b) => (a.date < b.date ? 1 : -1));
-          return Promise.resolve(candidates[0] ?? null);
-        },
-      ),
-      findUnique: jest.fn(
-        ({
-          where,
-        }: {
-          where: { userId_date: { userId: string; date: string } };
-        }) => Promise.resolve(byKey.get(key(where.userId_date)) ?? null),
-      ),
-      upsert: jest.fn(
-        ({
-          where,
-          create,
-          update,
-        }: {
-          where: { userId_date: { userId: string; date: string } };
-          create: Row;
-          update: Partial<Row>;
-        }) => {
-          const k = key(where.userId_date);
-          const existing = byKey.get(k);
-          const next = existing ? { ...existing, ...update } : { ...create };
-          byKey.set(k, next);
-          return Promise.resolve(next);
-        },
-      ),
-    },
+    dailyCheckIn: store.delegate,
     pactEvent: {
       create: jest.fn(({ data }: { data: (typeof events)[number] }) => {
         events.push(data);

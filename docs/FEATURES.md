@@ -110,6 +110,12 @@ Included:
 
 Missed days are closed out by a scheduled job every 15 minutes in each user's own time zone, so a partner who stops opening the app is marked missed, flagged at risk after 2 days and ghost-ended after 5, without having to come back first.
 
+### 6a. Rest Days
+
+Priority: P1
+
+Users may plan up to 4 rest days per calendar month, by the end of the day before and at most 14 days ahead. A rest day is visible to the partner, never counts as missed, doesn't break a streak, and is skipped (neither counted nor breaking the run) by the at-risk and ghost rules. Checking in on a rest day turns it into a completed day and gives the rest day back.
+
 ### 7. Reliability Score
 
 Priority: P0
