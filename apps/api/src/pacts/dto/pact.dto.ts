@@ -1,5 +1,5 @@
-import { IsEnum, IsBoolean } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { IsEnum, IsBoolean, IsOptional } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 /** Predefined reactions — the only allowed partner communication in MVP. */
 export enum ReactionTypeDto {
@@ -21,4 +21,20 @@ export class RevealConsentDto {
   @ApiProperty({ description: 'true = consent to reveal, false = decline' })
   @IsBoolean()
   consent!: boolean;
+}
+
+/** Why a user is leaving. Kept private: the partner is never told. */
+export enum EndPactReasonDto {
+  DONE_STUDYING = 'DONE_STUDYING',
+  NOT_A_FIT = 'NOT_A_FIT',
+  SCHEDULE_CHANGED = 'SCHEDULE_CHANGED',
+  SAFETY = 'SAFETY',
+  OTHER = 'OTHER',
+}
+
+export class EndPactDto {
+  @ApiPropertyOptional({ enum: EndPactReasonDto })
+  @IsOptional()
+  @IsEnum(EndPactReasonDto)
+  reason?: EndPactReasonDto;
 }

@@ -1,11 +1,14 @@
 import { useEffect, useState, useCallback, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { formatWindow } from "../lib/schedule";
 import { getSocket } from "../lib/socket";
 import {
   REACTION_LABELS,
+  END_PACT_REASONS,
   type ActivePact,
+  type EndPactReason,
+  type PactHistoryItem,
   type PactEvent,
   type Reaction,
   type ReactionType
@@ -47,6 +50,21 @@ function describeEvent(e: PactEvent): string {
   }
 }
 
+function describeEnd(p: PactHistoryItem): string {
+  switch (p.endReason) {
+    case "GHOSTED":
+      return p.endedByMe
+        ? "Your last pact ended because you missed 5 days in a row."
+        : "Your last partner went quiet for 5 days, so the pact ended. That doesn't count against you.";
+    case "USER_LEFT":
+      return p.endedByMe ? "You ended your last pact." : "Your partner ended the pact.";
+    case "MODERATION":
+      return "Your last pact was ended by a moderator.";
+    default:
+      return "Your last pact has ended.";
+  }
+}
+
 export default function PactPage() {
   const { user } = useAuth();
   const [pact, setPact] = useState<ActivePact | null | undefined>(undefined);
@@ -57,6 +75,10 @@ export default function PactPage() {
   const [nudgeNotice, setNudgeNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [endReason, setEndReason] = useState<EndPactReason>("NOT_A_FIT");
+  const [findNew, setFindNew] = useState(true);
+  const [lastPact, setLastPact] = useState<PactHistoryItem | null>(null);
+  const navigate = useNavigate();
   const [freshReveal, setFreshReveal] = useState(false);
   const prevStatus = useRef<string | null>(null);
   const [partnerPhoto, setPartnerPhoto] = useState<string | null>(null);
@@ -183,17 +205,42 @@ export default function PactPage() {
     }
   }
 
+  /** Join the matching queue, then show the matching page either way. */
+  async function findNewPartner() {
+    try {
+      await api("/matching/queue", { method: "POST" });
+    } catch {
+      // Not verified yet, already waiting, etc.: the matching page explains.
+    }
+    navigate("/matching");
+  }
+
   async function endPact() {
     if (!pact) return;
+    setError("");
     setBusy(true);
     try {
-      await api(`/pacts/${pact.id}/end`, { method: "POST" });
+      await api(`/pacts/${pact.id}/end`, { method: "POST", body: { reason: endReason } });
+      setConfirmEnd(false);
+      if (findNew) {
+        await findNewPartner();
+        return;
+      }
       await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not end the pact");
     } finally {
       setBusy(false);
-      setConfirmEnd(false);
     }
   }
+
+  // With no live pact, explain how the last one ended.
+  useEffect(() => {
+    if (pact !== null) return;
+    void api<PactHistoryItem[]>("/pacts/history")
+      .then((h) => setLastPact(h[0] ?? null))
+      .catch(() => setLastPact(null));
+  }, [pact]);
 
   if (pact === undefined) {
     return <p className="muted">Loading pact…</p>;
@@ -204,10 +251,15 @@ export default function PactPage() {
       <div className="center-page">
         <div className="card auth-card" style={{ textAlign: "center" }}>
           <h2>No active pact</h2>
-          <p className="muted">Join the queue to get matched with an accountability partner.</p>
-          <Link to="/matching" style={{ borderBottom: "none" }}>
-            <button>Find a partner</button>
-          </Link>
+          {lastPact && <p>{describeEnd(lastPact)}</p>}
+          <p className="muted">
+            {lastPact
+              ? "You won't be matched with the same person again."
+              : "Join the queue to get matched with an accountability partner."}
+          </p>
+          <button onClick={() => void findNewPartner()}>
+            {lastPact ? "Find a new partner" : "Find a partner"}
+          </button>
         </div>
       </div>
     );
@@ -455,13 +507,45 @@ export default function PactPage() {
             matching afterwards.
           </p>
           {confirmEnd ? (
-            <div className="row">
-              <button className="danger" onClick={endPact} disabled={busy}>
-                Confirm: end pact
-              </button>
-              <button className="secondary" onClick={() => setConfirmEnd(false)}>
-                Keep going
-              </button>
+            <div className="stack-sm">
+              <label>
+                Why are you leaving? Your partner won't see this.
+                <select
+                  value={endReason}
+                  onChange={(e) => setEndReason(e.target.value as EndPactReason)}
+                >
+                  {(Object.keys(END_PACT_REASONS) as EndPactReason[]).map((r) => (
+                    <option key={r} value={r}>
+                      {END_PACT_REASONS[r]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {endReason === "SAFETY" && (
+                <p className="error-text" style={{ margin: 0 }}>
+                  Please <Link to="/report">report what happened</Link> first. Once the pact ends
+                  you can't report from here.
+                </p>
+              )}
+              <label className="check-row">
+                <input
+                  type="checkbox"
+                  checked={findNew}
+                  onChange={(e) => setFindNew(e.target.checked)}
+                />
+                <span>Find me a new partner right away</span>
+              </label>
+              <p className="muted" style={{ margin: 0 }}>
+                Leaving doesn't hurt your reliability score. Only going silent does.
+              </p>
+              <div className="row">
+                <button className="danger" onClick={() => void endPact()} disabled={busy}>
+                  {busy ? "Ending…" : "Confirm: end pact"}
+                </button>
+                <button className="secondary" onClick={() => setConfirmEnd(false)}>
+                  Keep going
+                </button>
+              </div>
             </div>
           ) : (
             <button className="danger" onClick={() => setConfirmEnd(true)}>

@@ -13,7 +13,11 @@ import {
 import * as express from 'express';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { PactsService } from './pacts.service.js';
-import { SendReactionDto, RevealConsentDto } from './dto/pact.dto.js';
+import {
+  SendReactionDto,
+  RevealConsentDto,
+  EndPactDto,
+} from './dto/pact.dto.js';
 import { CurrentUser } from '../auth/decorators/index.js';
 import { VerificationService } from '../verification/verification.service.js';
 import { sendPhoto } from '../verification/verification.controller.js';
@@ -119,7 +123,11 @@ export class PactsController {
   @Post(':id/end')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Leave / end the pact' })
-  endPact(@CurrentUser('id') userId: string, @Param('id') pactId: string) {
-    return this.pactsService.endPact(userId, pactId);
+  endPact(
+    @CurrentUser('id') userId: string,
+    @Param('id') pactId: string,
+    @Body() dto: EndPactDto,
+  ) {
+    return this.pactsService.endPact(userId, pactId, dto?.reason);
   }
 }

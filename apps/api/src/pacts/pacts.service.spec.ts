@@ -130,3 +130,81 @@ describe('PactsService.nudgePartner', () => {
     );
   });
 });
+
+describe('PactsService.endPact', () => {
+  function makeEndDb() {
+    return {
+      pact: {
+        findUnique: jest.fn(() => Promise.resolve({ ...PACT })),
+        update: jest.fn(({ data }: { data: Record<string, unknown> }) =>
+          Promise.resolve({ ...PACT, ...data }),
+        ),
+      },
+      pactEvent: { create: jest.fn(() => Promise.resolve({})) },
+    };
+  }
+
+  it('keeps the leave reason privately in the event, not in the partner message', async () => {
+    const db = makeEndDb();
+    const notifications = { notifyUser: jest.fn() };
+    const service = new PactsService(
+      db as never,
+      {} as never,
+      notifications as never,
+      {} as never,
+    );
+
+    const ended = await service.endPact('me', 'p1', 'SAFETY' as never);
+
+    expect(ended.endReason).toBe('USER_LEFT');
+    expect(db.pactEvent.create).toHaveBeenCalledWith({
+      data: {
+        pactId: 'p1',
+        actorUserId: 'me',
+        type: 'PACT_ENDED',
+        metadata: { reason: 'USER_LEFT', leaveReason: 'SAFETY' },
+      },
+    });
+    expect(notifications.notifyUser).toHaveBeenCalledWith(
+      'partner',
+      'pact:ended',
+      {
+        reason: 'PARTNER_LEFT',
+      },
+    );
+  });
+
+  it('still works without a reason (older clients send no body)', async () => {
+    const db = makeEndDb();
+    const service = new PactsService(
+      db as never,
+      {} as never,
+      { notifyUser: jest.fn() } as never,
+      {} as never,
+    );
+
+    await service.endPact('me', 'p1');
+
+    expect(db.pactEvent.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          metadata: { reason: 'USER_LEFT', leaveReason: null },
+        }),
+      }),
+    );
+  });
+
+  it('never records leaving as a ghost (reliability only penalises ghosting)', async () => {
+    const db = makeEndDb();
+    const service = new PactsService(
+      db as never,
+      {} as never,
+      { notifyUser: jest.fn() } as never,
+      {} as never,
+    );
+
+    const ended = await service.endPact('me', 'p1', 'NOT_A_FIT' as never);
+
+    expect(ended.endReason).not.toBe('GHOSTED');
+  });
+});

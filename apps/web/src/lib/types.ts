@@ -102,6 +102,8 @@ export interface PactHistoryItem {
   startedAt: string;
   endedAt: string;
   endReason: string;
+  /** You ended it (or, for GHOSTED, you were the one who went quiet). */
+  endedByMe: boolean;
   partnerAnonymousCode: string;
   partnerStudyGoal: string;
 }
@@ -179,3 +181,13 @@ export interface RestDays {
   /** Rest days still available, keyed by YYYY-MM (this month and next). */
   remaining: Record<string, number>;
 }
+
+export type EndPactReason = "DONE_STUDYING" | "NOT_A_FIT" | "SCHEDULE_CHANGED" | "SAFETY" | "OTHER";
+
+export const END_PACT_REASONS: Record<EndPactReason, string> = {
+  NOT_A_FIT: "We're not a good fit",
+  SCHEDULE_CHANGED: "My schedule changed",
+  DONE_STUDYING: "My exam is done / I'm taking a break",
+  SAFETY: "I don't feel safe",
+  OTHER: "Something else"
+};
