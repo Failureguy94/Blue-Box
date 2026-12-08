@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { ReliabilityService } from './reliability.service.js';
 import { NotificationsService } from '../websocket/notifications.service.js';
 import { StartSessionDto, CompleteSessionDto } from './dto/study.dto.js';
+import { overlapMinutes } from '../common/utils/overlap.util.js';
 import {
   daysBetween,
   localDateString,
@@ -97,14 +98,31 @@ export class StudyService {
       session.plannedMinutes,
     );
 
+    const endedAt = new Date();
+    const pact = session.pactId
+      ? await this.db.pact.findUnique({ where: { id: session.pactId } })
+      : null;
+    const overlap = pact
+      ? Math.min(
+          completedMinutes,
+          await this.partnerOverlapMinutes(
+            pact,
+            userId,
+            new Date(session.startedAt),
+            endedAt,
+          ),
+        )
+      : 0;
+
     // Conditional on ACTIVE so a double-submitted "complete" cannot roll the
     // same minutes into the check-in twice.
     const { count } = await this.db.studySession.updateMany({
       where: { id: session.id, status: 'ACTIVE' },
       data: {
         status: 'COMPLETED',
-        endedAt: new Date(),
+        endedAt,
         completedMinutes,
+        overlapMinutes: overlap,
       },
     });
     if (count === 0) {
@@ -129,24 +147,51 @@ export class StudyService {
       update: { studyMinutes: { increment: completedMinutes } },
     });
 
-    if (session.pactId) {
-      const pact = await this.db.pact.findUnique({
-        where: { id: session.pactId },
+    if (pact && ['ACTIVE', 'AT_RISK', 'REVEALED'].includes(pact.status)) {
+      const partnerId = this.partnerOf(pact, userId);
+      await this.recordPactEvent(pact.id, userId, 'SESSION_COMPLETED', {
+        sessionId: session.id,
+        completedMinutes,
+        overlapMinutes: overlap,
       });
-      if (pact && ['ACTIVE', 'AT_RISK', 'REVEALED'].includes(pact.status)) {
-        const partnerId = this.partnerOf(pact, userId);
-        await this.recordPactEvent(pact.id, userId, 'SESSION_COMPLETED', {
-          sessionId: session.id,
-          completedMinutes,
-        });
-        this.notifications.notifyUser(partnerId, 'partner:session_completed', {
-          completedMinutes,
-        });
-      }
+      this.notifications.notifyUser(partnerId, 'partner:session_completed', {
+        completedMinutes,
+        overlapMinutes: overlap,
+      });
     }
 
     await this.reliability.recomputeStats(userId);
     return updated;
+  }
+
+  /**
+   * Minutes between `start` and `end` during which the pact partner was also
+   * in a focus session (completed, or still running).
+   */
+  private async partnerOverlapMinutes(
+    pact: { id: string; userAId: string; userBId: string },
+    userId: string,
+    start: Date,
+    end: Date,
+  ): Promise<number> {
+    const partnerSessions: { startedAt: Date; endedAt: Date | null }[] =
+      await this.db.studySession.findMany({
+        where: {
+          userId: this.partnerOf(pact, userId),
+          pactId: pact.id,
+          status: { in: ['ACTIVE', 'COMPLETED'] },
+          startedAt: { lt: end },
+          OR: [{ endedAt: null }, { endedAt: { gt: start } }],
+        },
+        select: { startedAt: true, endedAt: true },
+      });
+    return overlapMinutes(
+      { start: start.getTime(), end: end.getTime() },
+      partnerSessions.map((s) => ({
+        start: new Date(s.startedAt).getTime(),
+        end: (s.endedAt ? new Date(s.endedAt) : end).getTime(),
+      })),
+    );
   }
 
   async cancelSession(userId: string, sessionId: string) {

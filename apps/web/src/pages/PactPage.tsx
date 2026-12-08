@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import WeeklyReviewCard from "../components/WeeklyReviewCard";
+import LiveElapsed from "../components/LiveElapsed";
 import { api } from "../lib/api";
 import { formatWindow } from "../lib/schedule";
 import { getSocket } from "../lib/socket";
@@ -399,11 +400,19 @@ export default function PactPage() {
             ) : p.todayStatus === "REST" ? (
               <span className="tag pending">Resting today · planned rest day</span>
             ) : p.activeSession ? (
-              <span className="tag pending">Studying right now</span>
+              <span className="tag pending">
+                Studying right now · <LiveElapsed since={p.activeSession.startedAt} />
+              </span>
             ) : (
               <span className="tag warn">Not checked in yet today</span>
             )}
           </p>
+          {pact.togetherMinutesThisWeek > 0 && (
+            <p className="muted" style={{ marginTop: "0.6rem", marginBottom: 0 }}>
+              Studied together in the last 7 days:{" "}
+              <strong className="tnum">{pact.togetherMinutesThisWeek} min</strong>
+            </p>
+          )}
           {p.todayPlan.length > 0 && (
             <div style={{ marginTop: "0.9rem" }}>
               <span className="eyebrow">Their plan today</span>

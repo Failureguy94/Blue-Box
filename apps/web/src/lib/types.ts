@@ -85,6 +85,10 @@ export interface PartnerView {
 }
 
 export interface ActivePact {
+  /** Minutes both partners were in a focus session together, last 7 days. */
+  togetherMinutesThisWeek: number;
+  /** You have a focus session running right now. */
+  myActiveSession: boolean;
   id: string;
   status: PactStatus;
   startedAt: string;
