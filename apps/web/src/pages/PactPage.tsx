@@ -38,6 +38,8 @@ function describeEvent(e: PactEvent): string {
       return "Pact marked at-risk";
     case "PACT_ENDED":
       return "Pact ended";
+    case "NUDGE_SENT":
+      return "Nudged their partner to show up today";
     default:
       return e.type;
   }
@@ -50,6 +52,7 @@ export default function PactPage() {
   const [reactions, setReactions] = useState<Reaction[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [nudgeNotice, setNudgeNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [freshReveal, setFreshReveal] = useState(false);
@@ -110,6 +113,7 @@ export default function PactPage() {
       "partner:session_completed",
       "partner:check_in_completed",
       "partner:reaction",
+      "partner:nudge",
       "pact:at_risk",
       "pact:ended",
       "pact:revealed"
@@ -131,6 +135,25 @@ export default function PactPage() {
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send reaction");
+    }
+  }
+
+  async function nudge() {
+    if (!pact) return;
+    setError("");
+    setNudgeNotice("");
+    try {
+      const result = await api<{ emailed: boolean }>(`/pacts/${pact.id}/nudge`, {
+        method: "POST"
+      });
+      setNudgeNotice(
+        result.emailed
+          ? "Nudge sent. Your partner gets an email and an in-app alert."
+          : "Nudge sent in the app."
+      );
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send nudge");
     }
   }
 
@@ -305,6 +328,23 @@ export default function PactPage() {
               <span className="tag warn">Not checked in yet today</span>
             )}
           </p>
+          {(pact.canNudge || pact.nudgedToday) && (
+            <p style={{ marginTop: "0.6rem", marginBottom: 0 }}>
+              <button
+                className="secondary"
+                disabled={!pact.canNudge}
+                onClick={() => void nudge()}
+                title="One nudge a day while your partner hasn't checked in"
+              >
+                {pact.nudgedToday ? "Nudged today" : "Nudge to show up"}
+              </button>
+            </p>
+          )}
+          {nudgeNotice && (
+            <p className="success-text" style={{ marginBottom: 0 }}>
+              {nudgeNotice}
+            </p>
+          )}
         </div>
 
         <div className="card">

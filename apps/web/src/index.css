@@ -1595,3 +1595,20 @@ input[type="range"]::-moz-range-thumb {
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
+
+/* Checkbox label: box on the left, wrapping text on the right */
+.check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  font-weight: 400;
+}
+.check-row input[type="checkbox"] {
+  width: auto;
+  margin-top: 0.2rem;
+}
+
+/* Shown on the dashboard when the partner taps "Nudge" */
+.nudge-banner {
+  border-left: 4px solid var(--ink);
+}

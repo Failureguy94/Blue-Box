@@ -2,62 +2,130 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Resend } from 'resend';
 
+/**
+ * Sends email through Resend.
+ *
+ * Mail is optional: without RESEND_API_KEY and EMAIL_FROM the service logs
+ * once and every send becomes a no-op returning false, so boot never depends
+ * on email being configured.
+ */
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
-  private resend: Resend;
-  private defaultFrom: string;
+  private readonly resend: Resend | null;
+  private readonly defaultFrom: string | null;
 
   constructor(private readonly configService: ConfigService) {
-    const apiKey = this.configService.getOrThrow<string>('RESEND_API_KEY');
-    this.resend = new Resend(apiKey);
-    this.defaultFrom = this.configService.getOrThrow<string>('EMAIL_FROM');
-  }
-
-  async sendVerificationEmail(email: string, otp: string): Promise<void> {
-    try {
-      await this.resend.emails.send({
-        from: this.defaultFrom,
-        to: email,
-        subject: 'Verify your Blue-Box Account',
-        html: `<p>Your verification code is: <strong>${otp}</strong></p><p>This code will expire in 10 minutes.</p>`,
-      });
-      this.logger.log(`Verification email sent to ${email}`);
-    } catch (error) {
-      this.logger.error(`Failed to send verification email to ${email}`, error);
-    }
-  }
-
-  async sendPasswordResetEmail(email: string, token: string): Promise<void> {
-    try {
-      const frontendUrl = this.configService.get('FRONTEND_URL');
-      const resetLink = `${frontendUrl}/reset-password?token=${token}`;
-      await this.resend.emails.send({
-        from: this.defaultFrom,
-        to: email,
-        subject: 'Reset your Blue-Box Password',
-        html: `<p>Click the link below to reset your password:</p><p><a href="${resetLink}">${resetLink}</a></p><p>This link will expire in 1 hour.</p>`,
-      });
-      this.logger.log(`Password reset email sent to ${email}`);
-    } catch (error) {
-      this.logger.error(
-        `Failed to send password reset email to ${email}`,
-        error,
+    const apiKey = this.configService.get<string>('RESEND_API_KEY');
+    const from = this.configService.get<string>('EMAIL_FROM');
+    if (apiKey && from) {
+      this.resend = new Resend(apiKey);
+      this.defaultFrom = from;
+    } else {
+      this.resend = null;
+      this.defaultFrom = null;
+      this.logger.warn(
+        'Mail not configured (RESEND_API_KEY / EMAIL_FROM unset): emails will be skipped',
       );
     }
   }
 
-  async sendWelcomeEmail(email: string, displayName: string): Promise<void> {
+  get enabled(): boolean {
+    return this.resend !== null;
+  }
+
+  /** Returns true when the email was handed to Resend. */
+  private async send(to: string, subject: string, html: string, label: string) {
+    if (!this.resend || !this.defaultFrom) return false;
     try {
-      await this.resend.emails.send({
+      const { error } = await this.resend.emails.send({
         from: this.defaultFrom,
-        to: email,
-        subject: 'Welcome to Blue-Box!',
-        html: `<p>Hi ${displayName},</p><p>Welcome to Blue-Box! We're excited to have you on board.</p>`,
+        to,
+        subject,
+        html,
       });
-      this.logger.log(`Welcome email sent to ${email}`);
+      if (error) {
+        this.logger.error(`Failed to send ${label} email: ${error.message}`);
+        return false;
+      }
+      return true;
     } catch (error) {
-      this.logger.error(`Failed to send welcome email to ${email}`, error);
+      this.logger.error(`Failed to send ${label} email`, error as Error);
+      return false;
     }
   }
+
+  private link(path: string) {
+    const base = (this.configService.get<string>('FRONTEND_URL') ?? '').replace(
+      /\/$/,
+      '',
+    );
+    return `${base}${path}`;
+  }
+
+  private footer() {
+    return `<p style="color:#666;font-size:12px">You get these because study reminders are on. Turn them off in <a href="${this.link('/profile')}">your profile</a>.</p>`;
+  }
+
+  async sendVerificationEmail(email: string, otp: string): Promise<void> {
+    await this.send(
+      email,
+      'Verify your Blue-Box Account',
+      `<p>Your verification code is: <strong>${otp}</strong></p><p>This code will expire in 10 minutes.</p>`,
+      'verification',
+    );
+  }
+
+  async sendPasswordResetEmail(email: string, token: string): Promise<void> {
+    const resetLink = this.link(`/reset-password?token=${token}`);
+    await this.send(
+      email,
+      'Reset your Blue-Box Password',
+      `<p>Click the link below to reset your password:</p><p><a href="${resetLink}">${resetLink}</a></p><p>This link will expire in 1 hour.</p>`,
+      'password reset',
+    );
+  }
+
+  async sendWelcomeEmail(email: string, displayName: string): Promise<void> {
+    await this.send(
+      email,
+      'Welcome to Blue-Box!',
+      `<p>Hi ${escapeHtml(displayName)},</p><p>Welcome to Blue-Box! We're excited to have you on board.</p>`,
+      'welcome',
+    );
+  }
+
+  /** Sent before the user's study window ends when they haven't checked in. */
+  sendStudyReminder(email: string): Promise<boolean> {
+    return this.send(
+      email,
+      "You haven't checked in today",
+      `<p>Your study window is nearly over and today isn't checked in yet. Your partner will see whether you showed up.</p>` +
+        `<p><a href="${this.link('/dashboard')}">Open Blue-Box</a></p>` +
+        this.footer(),
+      'study reminder',
+    );
+  }
+
+  /** Sent when the partner taps "Nudge". Never names the partner. */
+  sendNudge(email: string): Promise<boolean> {
+    return this.send(
+      email,
+      'Your Blue-Box partner nudged you',
+      `<p>Your partner is checking whether you'll show up today.</p>` +
+        `<p><a href="${this.link('/dashboard')}">Open Blue-Box</a></p>` +
+        this.footer(),
+      'nudge',
+    );
+  }
+}
+
+function escapeHtml(s: string) {
+  return s.replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
+        c
+      ]!,
+  );
 }

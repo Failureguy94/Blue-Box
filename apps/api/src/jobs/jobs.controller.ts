@@ -11,13 +11,17 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../auth/decorators/index.js';
 import { RolesGuard } from '../auth/guards/index.js';
 import { CloseOutService } from './close-out.service.js';
+import { ReminderService } from './reminder.service.js';
 
 /** Run a scheduled job on demand (admins), for operations and testing. */
 @ApiTags('jobs')
 @ApiBearerAuth()
 @Controller('jobs')
 export class JobsController {
-  constructor(private readonly closeOut: CloseOutService) {}
+  constructor(
+    private readonly closeOut: CloseOutService,
+    private readonly reminders: ReminderService,
+  ) {}
 
   @Post(':name/run')
   @HttpCode(HttpStatus.OK)
@@ -28,6 +32,8 @@ export class JobsController {
     switch (name) {
       case 'close-out':
         return this.closeOut.run();
+      case 'reminders':
+        return this.reminders.run();
       default:
         throw new NotFoundException(`Unknown job: ${name}`);
     }

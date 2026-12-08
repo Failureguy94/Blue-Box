@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsInt,
   IsString,
   IsEnum,
@@ -69,4 +70,12 @@ export class CreateProfileDto {
   @IsString()
   @MaxLength(280)
   bio?: string;
+
+  @ApiPropertyOptional({
+    example: true,
+    description: 'Study reminder and nudge emails',
+  })
+  @IsOptional()
+  @IsBoolean()
+  emailReminders?: boolean;
 }

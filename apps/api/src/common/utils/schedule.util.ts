@@ -47,3 +47,34 @@ export function dailyOverlapMinutes(a: DailyWindow, b: DailyWindow): number {
 function mod(n: number, m: number) {
   return ((n % m) + m) % m;
 }
+
+/** Remind this many minutes before the study window ends. */
+export const REMINDER_LEAD_MINUTES = 60;
+/** Latest local minute a reminder may go out (23:00); the day closes at midnight. */
+export const LATEST_REMINDER_MINUTE = 23 * 60;
+
+/**
+ * Local minute-of-day at which the "you haven't checked in" reminder is due.
+ *
+ * Normally one hour before the window ends, but never before it starts. A
+ * window that runs past midnight would end on the next calendar day, after
+ * today has already closed, so it is reminded at 23:00 (or at its start, if
+ * that is later).
+ */
+export function reminderMinute(
+  startMinutes: number,
+  endMinutes: number,
+): number {
+  const wraps = endMinutes <= startMinutes;
+  if (wraps) return Math.max(startMinutes, LATEST_REMINDER_MINUTE);
+  return Math.min(
+    Math.max(startMinutes, endMinutes - REMINDER_LEAD_MINUTES),
+    LATEST_REMINDER_MINUTE,
+  );
+}
+
+/** Local minute-of-day (0–1439) for a UTC offset in minutes (local − UTC). */
+export function localMinuteOfDay(now: Date, utcOffsetMinutes: number): number {
+  const utc = now.getUTCHours() * 60 + now.getUTCMinutes();
+  return mod(utc + utcOffsetMinutes, MINUTES_PER_DAY);
+}

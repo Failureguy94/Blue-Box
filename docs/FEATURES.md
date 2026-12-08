@@ -157,6 +157,16 @@ Excluded:
 - Links
 - Voice notes
 
+### 9a. Reminders and Nudges
+
+Priority: P1
+
+Included:
+
+- One email an hour before the study window ends if today isn't checked in (23:00 for windows that run past midnight)
+- One partner nudge a day while the partner still owes today's check-in, shown in-app and by email
+- An email opt-out in the profile; reminders are skipped entirely when mail isn't configured
+
 ### 10. Identity Reveal
 
 Priority: P1

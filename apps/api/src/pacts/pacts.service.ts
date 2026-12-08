@@ -2,11 +2,17 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UsersService } from '../users/users.service.js';
 import { NotificationsService } from '../websocket/notifications.service.js';
+import { MailService } from '../mail/mail.service.js';
+import {
+  claimNotification,
+  hasNotification,
+} from '../notifications/notification-log.js';
 import { SendReactionDto, RevealConsentDto } from './dto/pact.dto.js';
 import { localDateString } from '../common/utils/date.util.js';
 import { clampLimit } from '../common/utils/pagination.util.js';
@@ -14,6 +20,8 @@ import { clampLimit } from '../common/utils/pagination.util.js';
 type PrismaDelegate = any;
 
 const LIVE_STATUSES = ['ACTIVE', 'AT_RISK', 'REVEALED'];
+/** A partner can only be nudged on a day they still owe a check-in. */
+const NUDGEABLE_TODAY = ['PENDING'];
 
 @Injectable()
 export class PactsService {
@@ -21,6 +29,7 @@ export class PactsService {
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
     private readonly notifications: NotificationsService,
+    private readonly mail: MailService,
   ) {}
 
   private get db(): PrismaDelegate {
@@ -62,6 +71,14 @@ export class PactsService {
       where: { pactId_userId: { pactId: pact.id, userId } },
     });
 
+    const partnerTodayStatus = partnerCheckIn?.status ?? 'PENDING';
+    const nudgedToday = await hasNotification(
+      this.db,
+      userId,
+      'NUDGE_SENT',
+      await this.localToday(userId),
+    );
+
     return {
       id: pact.id,
       status: pact.status,
@@ -73,9 +90,11 @@ export class PactsService {
       // Only the user's OWN consent is ever exposed (PRD: a decline must
       // not reveal the partner's choice).
       myRevealConsent: myConsent?.consent ?? null,
+      nudgedToday,
+      canNudge: !nudgedToday && NUDGEABLE_TODAY.includes(partnerTodayStatus),
       partner: {
         ...partner,
-        todayStatus: partnerCheckIn?.status ?? 'PENDING',
+        todayStatus: partnerTodayStatus,
         todayStudyMinutes: partnerCheckIn?.studyMinutes ?? 0,
         activeSession: partnerActiveSession,
         ...(revealedIdentity ?? {}),
@@ -180,6 +199,58 @@ export class PactsService {
         senderUserId: true,
       },
     });
+  }
+
+  // ─── Nudge ──────────────────────────────────────────────
+
+  /**
+   * One nudge per sender per local day, only while the partner still owes
+   * today's check-in. Emails the partner unless they turned reminders off.
+   */
+  async nudgePartner(userId: string, pactId: string) {
+    const pact = await this.getOwnedPact(userId, pactId);
+    if (!LIVE_STATUSES.includes(pact.status)) {
+      throw new BadRequestException('Pact is not active');
+    }
+
+    const partnerId = this.partnerOf(pact, userId);
+    const partnerToday = await this.localToday(partnerId);
+    const partnerCheckIn = await this.db.dailyCheckIn.findUnique({
+      where: { userId_date: { userId: partnerId, date: partnerToday } },
+      select: { status: true },
+    });
+    if (!NUDGEABLE_TODAY.includes(partnerCheckIn?.status ?? 'PENDING')) {
+      throw new BadRequestException('Your partner has already settled today');
+    }
+
+    const claimed = await claimNotification(
+      this.db,
+      userId,
+      'NUDGE_SENT',
+      await this.localToday(userId),
+    );
+    if (!claimed) {
+      throw new ConflictException('You already nudged your partner today');
+    }
+
+    await this.db.pactEvent.create({
+      data: { pactId: pact.id, actorUserId: userId, type: 'NUDGE_SENT' },
+    });
+    this.notifications.notifyUser(partnerId, 'partner:nudge', {});
+
+    const partner = await this.db.user.findUnique({
+      where: { id: partnerId },
+      select: {
+        email: true,
+        anonymousProfile: { select: { emailReminders: true } },
+      },
+    });
+    const emailed =
+      !!partner?.email &&
+      partner.anonymousProfile?.emailReminders !== false &&
+      (await this.mail.sendNudge(partner.email));
+
+    return { nudged: true, emailed };
   }
 
   // ─── Identity Reveal ────────────────────────────────────
@@ -315,5 +386,13 @@ export class PactsService {
 
   private partnerOf(pact: any, userId: string): string {
     return pact.userAId === userId ? pact.userBId : pact.userAId;
+  }
+
+  private async localToday(userId: string): Promise<string> {
+    const profile = await this.db.anonymousProfile.findUnique({
+      where: { userId },
+      select: { timezone: true },
+    });
+    return localDateString(profile?.timezone ?? 'UTC');
   }
 }

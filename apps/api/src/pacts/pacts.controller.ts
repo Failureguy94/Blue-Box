@@ -82,6 +82,15 @@ export class PactsController {
     return this.pactsService.sendReaction(userId, pactId, dto);
   }
 
+  @Post(':id/nudge')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Nudge a partner who has not checked in today (once a day)',
+  })
+  nudge(@CurrentUser('id') userId: string, @Param('id') pactId: string) {
+    return this.pactsService.nudgePartner(userId, pactId);
+  }
+
   @Get(':id/reactions')
   @ApiOperation({ summary: 'Get pact reactions' })
   getReactions(
