@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
+import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -13,6 +14,7 @@ import { ReportsModule } from './reports/reports.module';
 import { WebsocketModule } from './websocket/websocket.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { VerificationModule } from './verification/verification.module';
+import { JobsModule } from './jobs/jobs.module';
 import { envValidationSchema } from './config/env.validation';
 // MailModule and TurnstileModule are Phase 2+. Their services call
 // ConfigService.getOrThrow() in their constructors, so registering them here
@@ -37,6 +39,8 @@ import { envValidationSchema } from './config/env.validation';
         limit: 120,
       },
     ]),
+    // Daily close-out and other scheduled jobs (see src/jobs).
+    ScheduleModule.forRoot(),
     AuthModule,
     UsersModule,
     MatchingModule,
@@ -46,6 +50,7 @@ import { envValidationSchema } from './config/env.validation';
     WebsocketModule,
     PrismaModule,
     VerificationModule,
+    JobsModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
