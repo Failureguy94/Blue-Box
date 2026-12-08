@@ -96,6 +96,7 @@ enum PactEventType {
   PACT_ENDED
   NUDGE_SENT
   REST_DAY_DECLARED
+  WEEK_COMPLETED
 }
 
 enum ReactionType {
@@ -112,6 +113,13 @@ enum ReactionType {
 enum NotificationKind {
   STUDY_REMINDER
   NUDGE_SENT
+  // date = the last day of the week being summarised
+  WEEKLY_SUMMARY
+}
+
+enum WeeklyReviewDecision {
+  CONTINUE
+  END
 }
 
 enum ReportReason {
@@ -163,6 +171,7 @@ model User {
   reportsReceived   Report[]             @relation("ReportReported")
 
   notificationLogs NotificationLog[]
+  weeklyReviews    WeeklyReview[]
 
   identityVerification  IdentityVerification?  @relation("VerificationSubject")
   verificationsReviewed IdentityVerification[] @relation("VerificationReviewer")
@@ -325,6 +334,7 @@ model Pact {
   reactions      Reaction[]
   revealConsents RevealConsent[]
   reports        Report[]
+  weeklyReviews  WeeklyReview[]
 
   @@index([userAId, status])
   @@index([userBId, status])
@@ -448,4 +458,20 @@ model NotificationLog {
 
   @@unique([userId, kind, date])
   @@map("notification_logs")
+}
+
+/// One partner's decision after a pact week (weeks are 7-day blocks from the
+/// pact's start, counted from 1). No decision means the pact continues.
+model WeeklyReview {
+  id        String               @id @default(cuid())
+  pactId    String
+  pact      Pact                 @relation(fields: [pactId], references: [id], onDelete: Cascade)
+  weekIndex Int
+  userId    String
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  decision  WeeklyReviewDecision
+  decidedAt DateTime             @default(now())
+
+  @@unique([pactId, weekIndex, userId])
+  @@map("weekly_reviews")
 }

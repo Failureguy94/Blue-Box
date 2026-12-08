@@ -82,6 +82,12 @@ Included:
 - Pact history
 - Ending a pact with a private reason (not a fit, schedule changed, exam done, safety, other). Leaving is never penalised, only ghosting is. The leaver can rejoin the queue in the same step, and the partner gets a one-tap "Find a new partner" with a kind explanation of how the pact ended.
 
+### 4a. Weekly Review
+
+Priority: P1
+
+Every 7 days from the pact's start, both partners get a summary of the week (days checked in, missed and rested, minutes studied, for each of them), in-app and by email if reminders are on. For 3 days they can keep going or end the pact. Not choosing means the pact continues; the review is never a gate.
+
 ### 5. Study Sessions
 
 Priority: P0

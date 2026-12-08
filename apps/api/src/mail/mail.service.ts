@@ -108,6 +108,44 @@ export class MailService {
   }
 
   /** Sent when the partner taps "Nudge". Never names the partner. */
+  /** End-of-week summary. The partner is described only as "your partner". */
+  sendWeeklySummary(
+    email: string,
+    week: {
+      weekIndex: number;
+      me: {
+        completed: number;
+        missed: number;
+        rested: number;
+        studyMinutes: number;
+      };
+      partner: {
+        completed: number;
+        missed: number;
+        rested: number;
+        studyMinutes: number;
+      };
+    },
+  ): Promise<boolean> {
+    const line = (t: {
+      completed: number;
+      missed: number;
+      rested: number;
+      studyMinutes: number;
+    }) =>
+      `${t.completed} of 7 days checked in, ${t.missed} missed, ${t.rested} rest, ${t.studyMinutes} min studied`;
+    return this.send(
+      email,
+      `Week ${week.weekIndex} of your pact is done`,
+      `<p><strong>You:</strong> ${line(week.me)}</p>` +
+        `<p><strong>Your partner:</strong> ${line(week.partner)}</p>` +
+        `<p>Keep going, or end the pact if it isn't working. Nothing changes unless you choose.</p>` +
+        `<p><a href="${this.link('/pact')}">Review the week</a></p>` +
+        this.footer(),
+      'weekly summary',
+    );
+  }
+
   sendNudge(email: string): Promise<boolean> {
     return this.send(
       email,
