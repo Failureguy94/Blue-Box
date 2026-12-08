@@ -1,6 +1,8 @@
 # Blue-Box
 
-Blue-Box is an anonymous accountability platform for students who want to study more consistently with a reliable partner.
+Blue-Box is an anonymous study-accountability app for students preparing for JEE, NEET, UPSC, GATE, CAT and placements. It pairs you with one anonymous partner, and every day you both see whether the other showed up. No photos, no chat, no browsing.
+
+**Live:** https://blue-box-web.vercel.app
 
 It is not a dating app, social network, or chat platform. The product is built around one core question:
 
@@ -29,7 +31,7 @@ Identity is optional and earned over time. It is revealed only when both partner
 - `docs/DATABASE.md` — initial domain model and schema direction
 - `docs/FEATURES.md` — feature inventory, priority, and launch phases
 
-## Planned Tech Stack
+## Tech Stack
 
 - Frontend: React, Vite, TypeScript, Tailwind CSS, shadcn/ui, TanStack Query, React Router
 - Backend: NestJS, PostgreSQL, Prisma, Redis, Socket.IO
@@ -71,7 +73,7 @@ Blue-Box/
 
 ## Setup
 
-Blue-Box uses pnpm workspaces. React and NestJS are intentionally not scaffolded yet.
+Blue-Box uses pnpm workspaces: `apps/web` (React + Vite) and `apps/api` (NestJS).
 
 ```bash
 corepack enable
