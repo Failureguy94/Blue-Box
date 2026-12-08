@@ -11,6 +11,8 @@ export interface AuthUser {
 }
 
 export interface Profile {
+  /** Target exam date, YYYY-MM-DD. */
+  examDate?: string | null;
   id: string;
   userId: string;
   anonymousCode: string;
@@ -63,6 +65,7 @@ export interface StudySession {
 }
 
 export interface PartnerView {
+  examDate?: string | null;
   anonymousCode: string;
   age: number;
   timezone: string;

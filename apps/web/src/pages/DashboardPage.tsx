@@ -10,9 +10,12 @@ import AnonymousMark from "../components/AnonymousMark";
 import RestDays from "../components/RestDays";
 import TodayPlan from "../components/TodayPlan";
 import LiveElapsed from "../components/LiveElapsed";
+import { useAuth } from "../context/AuthContext";
+import { examCountdown } from "../lib/exam";
 import type { Stats, TodayCheckIn, CheckInRecord, ActivePact } from "../lib/types";
 
 export default function DashboardPage() {
+  const { profile } = useAuth();
   const [stats, setStats] = useState<Stats | null>(null);
   const [today, setToday] = useState<TodayCheckIn | null>(null);
   const [history, setHistory] = useState<CheckInRecord[]>([]);
@@ -99,7 +102,14 @@ export default function DashboardPage() {
           day: "numeric"
         })}
       </span>
-      <h1 style={{ fontSize: "1.7rem", marginTop: "0.2rem" }}>Your ledger</h1>
+      <div className="spread">
+        <h1 style={{ fontSize: "1.7rem", marginTop: "0.2rem" }}>Your ledger</h1>
+        {examCountdown(profile?.examDate) && (
+          <span className="tag pending tnum" title={profile?.studyGoal}>
+            {examCountdown(profile?.examDate)}
+          </span>
+        )}
+      </div>
       <VerifyPrompt />
       {nudged && today?.status !== "COMPLETED" && (
         <div className="card nudge-banner" role="status">

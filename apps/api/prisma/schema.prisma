@@ -286,6 +286,8 @@ model AnonymousProfile {
   bio                     String   @default("")
   // Study reminder and nudge emails. Off means in-app only.
   emailReminders          Boolean  @default(true)
+  /// Target exam date (YYYY-MM-DD), optional; shown to the partner as a countdown.
+  examDate                String?
   createdAt               DateTime @default(now())
   updatedAt               DateTime @updatedAt
 

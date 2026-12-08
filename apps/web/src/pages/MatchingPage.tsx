@@ -14,7 +14,8 @@ const FACTORS = [
   "At most 3 hours apart in time zone",
   "At least an hour of shared study time each day",
   "Goal similarity",
-  "Reliability compatibility"
+  "Reliability compatibility",
+  "A bonus when your exam dates are within a month of each other"
 ];
 
 function Tick() {

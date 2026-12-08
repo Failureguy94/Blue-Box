@@ -46,6 +46,8 @@ Excluded:
 - Social handles
 - Phone numbers
 
+Exam date (optional): a target exam date up to 3 years ahead. The user and their partner see an "Exam in N days" countdown, and matching adds a small bonus (+10, score still capped at 100) when both partners' exams are within 30 days of each other.
+
 ### 3. Matching
 
 Priority: P0

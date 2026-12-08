@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../lib/api";
 import { formatWindow, minutesToTime, timeToMinutes } from "../lib/schedule";
 import { useAuth } from "../context/AuthContext";
+import { examDateBounds } from "../lib/exam";
 import AnonymousMark from "../components/AnonymousMark";
 import type { PactHistoryItem } from "../lib/types";
 
@@ -18,6 +19,7 @@ export default function ProfilePage() {
 
   const [studyGoal, setStudyGoal] = useState("");
   const [bio, setBio] = useState("");
+  const [examDate, setExamDate] = useState("");
   const [scheduleStart, setScheduleStart] = useState("18:00");
   const [scheduleEnd, setScheduleEnd] = useState("22:00");
   const [dailyTarget, setDailyTarget] = useState(120);
@@ -37,6 +39,7 @@ export default function ProfilePage() {
       setScheduleEnd(minutesToTime(profile.scheduleEndMinutes));
       setDailyTarget(profile.dailyStudyTargetMinutes);
       setEmailReminders(profile.emailReminders ?? true);
+      setExamDate(profile.examDate ?? "");
     }
   }, [profile]);
 
@@ -63,7 +66,8 @@ export default function ProfilePage() {
           scheduleStartMinutes: timeToMinutes(scheduleStart),
           scheduleEndMinutes: timeToMinutes(scheduleEnd),
           dailyStudyTargetMinutes: dailyTarget,
-          emailReminders
+          emailReminders,
+          examDate: examDate || null
         }
       });
       await refreshProfile();
@@ -139,6 +143,16 @@ export default function ProfilePage() {
                 step={15}
                 value={dailyTarget}
                 onChange={(e) => setDailyTarget(Number(e.target.value))}
+              />
+            </label>
+            <label>
+              Exam date (optional)
+              <input
+                type="date"
+                value={examDate}
+                min={examDateBounds().min}
+                max={examDateBounds().max}
+                onChange={(e) => setExamDate(e.target.value)}
               />
             </label>
             <label>
