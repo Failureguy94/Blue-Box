@@ -97,6 +97,8 @@ enum PactEventType {
   NUDGE_SENT
   REST_DAY_DECLARED
   WEEK_COMPLETED
+  PLAN_SET
+  PLAN_TASK_DONE
 }
 
 enum ReactionType {
@@ -115,6 +117,15 @@ enum NotificationKind {
   NUDGE_SENT
   // date = the last day of the week being summarised
   WEEKLY_SUMMARY
+}
+
+enum PlanTaskKind {
+  CHAPTERS
+  QUESTIONS
+  PAGES
+  LECTURES
+  MOCK_TEST
+  REVISION
 }
 
 enum WeeklyReviewDecision {
@@ -172,6 +183,7 @@ model User {
 
   notificationLogs NotificationLog[]
   weeklyReviews    WeeklyReview[]
+  dailyPlanTasks   DailyPlanTask[]
 
   identityVerification  IdentityVerification?  @relation("VerificationSubject")
   verificationsReviewed IdentityVerification[] @relation("VerificationReviewer")
@@ -474,4 +486,23 @@ model WeeklyReview {
 
   @@unique([pactId, weekIndex, userId])
   @@map("weekly_reviews")
+}
+
+/// Up to 3 structured tasks a user plans for a local day ("30 QUESTIONS of
+/// Thermodynamics"). The partner sees subject, kind, quantity and done.
+model DailyPlanTask {
+  id        String       @id @default(cuid())
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pactId    String?
+  date      String // YYYY-MM-DD in the user's time zone
+  position  Int          @default(0)
+  subject   String       @db.VarChar(30)
+  kind      PlanTaskKind
+  quantity  Int
+  done      Boolean      @default(false)
+  createdAt DateTime     @default(now())
+
+  @@index([userId, date])
+  @@map("daily_plan_tasks")
 }

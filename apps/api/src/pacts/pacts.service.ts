@@ -58,6 +58,18 @@ export class PactsService {
     const partnerCheckIn = await this.db.dailyCheckIn.findUnique({
       where: { userId_date: { userId: partnerId, date: partnerToday } },
     });
+    // Partner-safe plan fields only (never ids of other rows, never notes).
+    const partnerPlan = await this.db.dailyPlanTask.findMany({
+      where: { userId: partnerId, date: partnerToday },
+      orderBy: { position: 'asc' },
+      select: {
+        id: true,
+        subject: true,
+        kind: true,
+        quantity: true,
+        done: true,
+      },
+    });
     const partnerActiveSession = await this.db.studySession.findFirst({
       where: { userId: partnerId, status: 'ACTIVE' },
       select: { startedAt: true, plannedMinutes: true },
@@ -101,6 +113,7 @@ export class PactsService {
         todayStatus: partnerTodayStatus,
         todayStudyMinutes: partnerCheckIn?.studyMinutes ?? 0,
         activeSession: partnerActiveSession,
+        todayPlan: partnerPlan,
         ...(revealedIdentity ?? {}),
       },
     };

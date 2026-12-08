@@ -1623,3 +1623,35 @@ input[type="range"]::-moz-range-thumb {
 .nudge-banner {
   border-left: 4px solid var(--ink);
 }
+
+/* ─── Today's plan ───────────────────────────────────── */
+
+.plan-row {
+  display: grid;
+  grid-template-columns: 5rem 9rem 1fr auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+@media (max-width: 560px) {
+  .plan-row {
+    grid-template-columns: 4.5rem 1fr auto;
+  }
+  .plan-row input[type="text"] {
+    grid-column: 1 / -2;
+    grid-row: 2;
+  }
+}
+
+.plan-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.4rem 0 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.plan-done {
+  color: var(--text-dim);
+  text-decoration: line-through;
+}

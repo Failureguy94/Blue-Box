@@ -10,6 +10,8 @@ import {
   type ActivePact,
   type EndPactReason,
   type PactHistoryItem,
+  type PlanTaskKind,
+  describePlanTask,
   type PactEvent,
   type Reaction,
   type ReactionType
@@ -42,6 +44,16 @@ function describeEvent(e: PactEvent): string {
       return "Pact marked at-risk";
     case "PACT_ENDED":
       return "Pact ended";
+    case "PLAN_SET":
+      return `Set today's plan${e.metadata?.tasks ? ` (${String(e.metadata.tasks)} tasks)` : ""}`;
+    case "PLAN_TASK_DONE":
+      return e.metadata?.subject
+        ? `Finished ${describePlanTask({
+            subject: String(e.metadata.subject),
+            kind: e.metadata.kind as PlanTaskKind,
+            quantity: Number(e.metadata.quantity)
+          })}`
+        : "Finished a planned task";
     case "WEEK_COMPLETED":
       return `Week ${e.metadata?.weekIndex ? String(e.metadata.weekIndex) : ""} of the pact is done`;
     case "REST_DAY_DECLARED":
@@ -143,6 +155,7 @@ export default function PactPage() {
       "partner:nudge",
       "partner:rest_day",
       "pact:week_completed",
+      "partner:plan_updated",
       "pact:at_risk",
       "pact:ended",
       "pact:revealed"
@@ -391,6 +404,18 @@ export default function PactPage() {
               <span className="tag warn">Not checked in yet today</span>
             )}
           </p>
+          {p.todayPlan.length > 0 && (
+            <div style={{ marginTop: "0.9rem" }}>
+              <span className="eyebrow">Their plan today</span>
+              <ul className="plan-list">
+                {p.todayPlan.map((t) => (
+                  <li key={t.id} className={t.done ? "plan-done" : undefined}>
+                    <span aria-hidden>{t.done ? "✓" : "○"}</span> {describePlanTask(t)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {(pact.canNudge || pact.nudgedToday) && (
             <p style={{ marginTop: "0.6rem", marginBottom: 0 }}>
               <button

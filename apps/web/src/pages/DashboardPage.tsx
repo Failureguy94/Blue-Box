@@ -8,6 +8,7 @@ import StatTiles from "../components/StatTiles";
 import CheckInStrip from "../components/CheckInStrip";
 import AnonymousMark from "../components/AnonymousMark";
 import RestDays from "../components/RestDays";
+import TodayPlan from "../components/TodayPlan";
 import type { Stats, TodayCheckIn, CheckInRecord, ActivePact } from "../lib/types";
 
 export default function DashboardPage() {
@@ -105,6 +106,10 @@ export default function DashboardPage() {
         </div>
       )}
       <StatTiles stats={stats} />
+
+      <div style={{ marginTop: "1.1rem" }}>
+        <TodayPlan />
+      </div>
 
       <div className="grid-2" style={{ marginTop: "1.1rem" }}>
         <div className="card">

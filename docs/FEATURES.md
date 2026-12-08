@@ -102,6 +102,12 @@ Included:
 - Completed duration
 - Daily accumulated minutes
 
+### 5a. Today's Plan
+
+Priority: P1
+
+Each day a user may set up to 3 concrete tasks (amount, kind such as questions, chapters, pages, lectures, mock tests or revision, and a subject of up to 30 characters). The partner sees the tasks and the ticks. The plan is editable until the day is checked in; ticking stays open all day. Subjects may not contain contact details (phone numbers, emails, links, @handles or "find me on <app>"); the same filter applies to bios and study goals.
+
 ### 6. Daily Check-In
 
 Priority: P0
