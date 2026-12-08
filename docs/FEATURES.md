@@ -108,6 +108,8 @@ Included:
 - Missed day
 - Partner-visible progress state
 
+Missed days are closed out by a scheduled job every 15 minutes in each user's own time zone, so a partner who stops opening the app is marked missed, flagged at risk after 2 days and ghost-ended after 5, without having to come back first.
+
 ### 7. Reliability Score
 
 Priority: P0
