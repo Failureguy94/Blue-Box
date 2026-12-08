@@ -1,4 +1,12 @@
-import { IsInt, Min, Max, IsOptional } from 'class-validator';
+import {
+  IsInt,
+  Min,
+  Max,
+  IsOptional,
+  ValidateBy,
+  ValidationOptions,
+} from 'class-validator';
+import { isCalendarDate } from '../../common/utils/date.util.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class StartSessionDto {
@@ -20,4 +28,27 @@ export class CompleteSessionDto {
   @Min(0)
   @Max(480)
   completedMinutes?: number;
+}
+
+/** A real calendar date as YYYY-MM-DD. */
+function IsCalendarDate(options?: ValidationOptions) {
+  return ValidateBy(
+    {
+      name: 'isCalendarDate',
+      validator: {
+        validate: (value) => isCalendarDate(value),
+        defaultMessage: () => 'date must be a real date as YYYY-MM-DD',
+      },
+    },
+    options,
+  );
+}
+
+export class RestDayDto {
+  @ApiProperty({
+    example: '2026-12-14',
+    description: "A future date in the user's own time zone",
+  })
+  @IsCalendarDate()
+  date!: string;
 }

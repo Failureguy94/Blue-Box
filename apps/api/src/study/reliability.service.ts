@@ -33,7 +33,9 @@ export class ReliabilityService {
   async recomputeStats(userId: string) {
     const [checkIns, ghostedPacts, sessionAgg] = await Promise.all([
       this.db.dailyCheckIn.findMany({
-        where: { userId, status: { in: ['COMPLETED', 'MISSED'] } },
+        // REST rows are loaded only so streaks can bridge them; they count
+        // toward neither reliability nor missed days.
+        where: { userId, status: { in: ['COMPLETED', 'MISSED', 'REST'] } },
         orderBy: { date: 'asc' },
         select: { date: true, status: true, studyMinutes: true },
       }),
@@ -56,7 +58,9 @@ export class ReliabilityService {
     const completed = checkIns.filter(
       (c: { status: string }) => c.status === 'COMPLETED',
     );
-    const missed = checkIns.length - completed.length;
+    const missed = checkIns.filter(
+      (c: { status: string }) => c.status === 'MISSED',
+    ).length;
 
     // ── Reliability ──
     const successWeight = completed.length;
@@ -118,6 +122,8 @@ export class ReliabilityService {
    *  - Streak counts consecutive calendar days with a COMPLETED check-in.
    *  - A MISSED day resets the current streak.
    *  - Days with no record at all break the chain (checked via date gaps).
+   *  - A REST day neither extends nor resets the run, and bridges the gap
+   *    between the days on either side of it.
    */
   private computeStreaks(checkIns: Array<{ date: string; status: string }>): {
     currentStreak: number;
@@ -127,9 +133,25 @@ export class ReliabilityService {
     let run = 0;
     let prevDate: string | null = null;
 
+    // Set when a rest day follows a gap with no record. The gap breaks the
+    // chain only if a completed day comes after it; a rest day planned for
+    // later in the month must not zero the current streak.
+    let gapBeforeRest = false;
+
     for (const c of checkIns) {
+      if (c.status === 'REST') {
+        if (prevDate !== null && this.dayDiff(prevDate, c.date) !== 1) {
+          gapBeforeRest = true;
+        }
+        prevDate = c.date;
+        continue;
+      }
       if (c.status === 'COMPLETED') {
-        if (prevDate !== null && this.dayDiff(prevDate, c.date) === 1) {
+        if (
+          !gapBeforeRest &&
+          prevDate !== null &&
+          this.dayDiff(prevDate, c.date) === 1
+        ) {
           run += 1;
         } else {
           run = 1;
@@ -138,6 +160,7 @@ export class ReliabilityService {
       } else {
         run = 0;
       }
+      gapBeforeRest = false;
       prevDate = c.date;
     }
 

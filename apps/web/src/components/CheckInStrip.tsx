@@ -86,6 +86,10 @@ export default function CheckInStrip({ history, targetMinutes, todayDate }: Prop
           />
           missed
         </span>
+        <span>
+          <span className="swatch rest-swatch" />
+          rest day
+        </span>
       </div>
     </>
   );

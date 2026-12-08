@@ -724,6 +724,17 @@ input[type="range"]::-moz-range-thumb {
   transform: rotate(-45deg);
 }
 
+/* a planned rest day: a calm hatched square, neither earned nor broken */
+.checkin-strip .day.rest,
+.strip-legend .rest-swatch {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--sunk) 0 3px,
+    color-mix(in srgb, var(--ink) 18%, var(--card)) 3px 5px
+  );
+  border: 1px solid color-mix(in srgb, var(--ink) 35%, var(--card));
+}
+
 .checkin-strip .day.today {
   box-shadow:
     0 0 0 2px var(--bg),

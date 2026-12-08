@@ -38,6 +38,8 @@ function describeEvent(e: PactEvent): string {
       return "Pact marked at-risk";
     case "PACT_ENDED":
       return "Pact ended";
+    case "REST_DAY_DECLARED":
+      return `Planned a rest day${e.metadata?.date ? ` on ${String(e.metadata.date)}` : ""}`;
     case "NUDGE_SENT":
       return "Nudged their partner to show up today";
     default:
@@ -114,6 +116,7 @@ export default function PactPage() {
       "partner:check_in_completed",
       "partner:reaction",
       "partner:nudge",
+      "partner:rest_day",
       "pact:at_risk",
       "pact:ended",
       "pact:revealed"
@@ -322,6 +325,8 @@ export default function PactPage() {
           <p style={{ marginTop: "0.9rem", marginBottom: 0 }}>
             {p.todayStatus === "COMPLETED" ? (
               <span className="tag good">Checked in today · {p.todayStudyMinutes} min</span>
+            ) : p.todayStatus === "REST" ? (
+              <span className="tag pending">Resting today · planned rest day</span>
             ) : p.activeSession ? (
               <span className="tag pending">Studying right now</span>
             ) : (

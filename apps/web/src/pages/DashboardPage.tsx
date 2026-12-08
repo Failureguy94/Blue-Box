@@ -7,6 +7,7 @@ import FocusTimer from "../components/FocusTimer";
 import StatTiles from "../components/StatTiles";
 import CheckInStrip from "../components/CheckInStrip";
 import AnonymousMark from "../components/AnonymousMark";
+import RestDays from "../components/RestDays";
 import type { Stats, TodayCheckIn, CheckInRecord, ActivePact } from "../lib/types";
 
 export default function DashboardPage() {
@@ -41,6 +42,7 @@ export default function DashboardPage() {
       "partner:session_started",
       "partner:session_completed",
       "partner:check_in_completed",
+      "partner:rest_day",
       "pact:created",
       "pact:at_risk",
       "pact:ended",
@@ -81,6 +83,7 @@ export default function DashboardPage() {
         cls: "good",
         text: `Checked in today · ${p.partner.todayStudyMinutes} min`
       };
+    if (p.partner.todayStatus === "REST") return { cls: "pending", text: "Resting today" };
     if (p.partner.activeSession) return { cls: "pending", text: "Studying right now" };
     return { cls: "warn", text: "Not checked in yet today" };
   };
@@ -159,6 +162,8 @@ export default function DashboardPage() {
           />
         </div>
       </div>
+
+      <RestDays onChange={() => void loadAll()} />
 
       <div className="card">
         <div className="card-head">

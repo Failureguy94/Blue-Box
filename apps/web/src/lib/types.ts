@@ -36,7 +36,7 @@ export interface Stats {
   missedCheckIns: number;
 }
 
-export type CheckInStatus = "PENDING" | "COMPLETED" | "MISSED";
+export type CheckInStatus = "PENDING" | "COMPLETED" | "MISSED" | "REST";
 export type PactStatus = "ACTIVE" | "AT_RISK" | "ENDED" | "REVEALED";
 
 export interface TodayCheckIn {
@@ -168,3 +168,14 @@ export interface PendingVerification {
 }
 
 export const isModerator = (role?: string) => role === "MODERATOR" || role === "ADMIN";
+
+export interface RestDays {
+  /** Today in the user's own time zone (YYYY-MM-DD). */
+  today: string;
+  perMonth: number;
+  maxDaysAhead: number;
+  /** Rest days from today on, ascending. */
+  upcoming: string[];
+  /** Rest days still available, keyed by YYYY-MM (this month and next). */
+  remaining: Record<string, number>;
+}

@@ -66,6 +66,8 @@ enum CheckInStatus {
   PENDING
   COMPLETED
   MISSED
+  // A rest day declared in advance: neither completed nor missed
+  REST
 }
 
 enum StudySessionStatus {
@@ -93,6 +95,7 @@ enum PactEventType {
   PACT_AT_RISK
   PACT_ENDED
   NUDGE_SENT
+  REST_DAY_DECLARED
 }
 
 enum ReactionType {

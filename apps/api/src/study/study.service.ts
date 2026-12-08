@@ -8,7 +8,11 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { ReliabilityService } from './reliability.service.js';
 import { NotificationsService } from '../websocket/notifications.service.js';
 import { StartSessionDto, CompleteSessionDto } from './dto/study.dto.js';
-import { localDateString, shiftDateString } from '../common/utils/date.util.js';
+import {
+  daysBetween,
+  localDateString,
+  shiftDateString,
+} from '../common/utils/date.util.js';
 import { clampLimit } from '../common/utils/pagination.util.js';
 
 type PrismaDelegate = any;
@@ -17,6 +21,12 @@ type PrismaDelegate = any;
 const AT_RISK_MISSED_DAYS = 2;
 /** Consecutive missed days before a pact is auto-ended as ghosted. */
 const GHOSTED_MISSED_DAYS = 5;
+/** Rest days a user may declare per calendar month. */
+export const REST_DAYS_PER_MONTH = 4;
+/** How far ahead a rest day may be declared. */
+export const REST_DAY_MAX_DAYS_AHEAD = 14;
+/** Longest run of rest days skipped when counting consecutive misses. */
+const MAX_RISK_LOOKBACK_DAYS = 31;
 
 @Injectable()
 export class StudyService {
@@ -253,8 +263,10 @@ export class StudyService {
     // Only records BEFORE today anchor the window. Completing a focus session
     // creates today's PENDING row; anchoring on that would skip every silent
     // gap day before it, so those days would never be marked MISSED.
+    // REST rows never anchor either: they are declared in advance, so one
+    // after a silent gap would hide the gap.
     const lastRecord = await this.db.dailyCheckIn.findFirst({
-      where: { userId, date: { lt: today } },
+      where: { userId, date: { lt: today }, status: { not: 'REST' } },
       orderBy: { date: 'desc' },
     });
 
@@ -275,9 +287,24 @@ export class StudyService {
       return;
     }
 
+    // Declared rest days inside the window stay as they are.
+    const restDays = new Set(
+      (
+        await this.db.dailyCheckIn.findMany({
+          where: {
+            userId,
+            date: { gte: windowStart, lt: today },
+            status: 'REST',
+          },
+          select: { date: true },
+        })
+      ).map((r: { date: string }) => r.date),
+    );
+
     // Mark each gap day (up to yesterday) as MISSED
     const updates: any[] = [];
     for (let d = windowStart; d < today; d = shiftDateString(d, 1)) {
+      if (restDays.has(d)) continue;
       updates.push(
         this.db.dailyCheckIn.upsert({
           where: { userId_date: { userId, date: d } },
@@ -307,6 +334,119 @@ export class StudyService {
     await this.escalatePactRisk(userId, pact, today);
   }
 
+  // ─── Rest Days ──────────────────────────────────────────
+
+  /**
+   * Declare a future day as a rest day. It must be declared by the end of the
+   * day before, at most REST_DAY_MAX_DAYS_AHEAD days out, and at most
+   * REST_DAYS_PER_MONTH per calendar month. A rest day is neither completed
+   * nor missed: it doesn't break a streak or count toward AT_RISK / ghosting.
+   */
+  async declareRestDay(userId: string, date: string) {
+    const today = localDateString(await this.userTimezone(userId));
+    const ahead = daysBetween(today, date);
+    if (ahead < 1) {
+      throw new BadRequestException(
+        'Rest days must be planned by the end of the day before',
+      );
+    }
+    if (ahead > REST_DAY_MAX_DAYS_AHEAD) {
+      throw new BadRequestException(
+        `Rest days can be planned at most ${REST_DAY_MAX_DAYS_AHEAD} days ahead`,
+      );
+    }
+
+    const existing = await this.db.dailyCheckIn.findUnique({
+      where: { userId_date: { userId, date } },
+    });
+    if (existing) {
+      throw new ConflictException('That day already has a record');
+    }
+
+    const used = await this.restDaysUsedIn(userId, date.slice(0, 7));
+    if (used >= REST_DAYS_PER_MONTH) {
+      throw new BadRequestException(
+        `You've used all ${REST_DAYS_PER_MONTH} rest days for that month`,
+      );
+    }
+
+    const pact = await this.findActivePact(userId);
+    const restDay = await this.db.dailyCheckIn.create({
+      data: { userId, pactId: pact?.id ?? null, date, status: 'REST' },
+    });
+
+    if (pact) {
+      await this.recordPactEvent(pact.id, userId, 'REST_DAY_DECLARED', {
+        date,
+      });
+      this.notifications.notifyUser(
+        this.partnerOf(pact, userId),
+        'partner:rest_day',
+        { date },
+      );
+    }
+    return restDay;
+  }
+
+  /** Cancel a rest day that hasn't started yet. */
+  async cancelRestDay(userId: string, date: string) {
+    const today = localDateString(await this.userTimezone(userId));
+    if (date <= today) {
+      throw new BadRequestException('Only future rest days can be cancelled');
+    }
+    const existing = await this.db.dailyCheckIn.findUnique({
+      where: { userId_date: { userId, date } },
+    });
+    if (existing?.status !== 'REST') {
+      throw new NotFoundException('No rest day planned for that date');
+    }
+    await this.db.dailyCheckIn.delete({ where: { id: existing.id } });
+
+    const pact = await this.findActivePact(userId);
+    if (pact) {
+      this.notifications.notifyUser(
+        this.partnerOf(pact, userId),
+        'partner:rest_day',
+        { date, cancelled: true },
+      );
+    }
+    return { cancelled: true };
+  }
+
+  /** Upcoming rest days and how many are left this month and next. */
+  async getRestDays(userId: string) {
+    const today = localDateString(await this.userTimezone(userId));
+    const upcoming: { date: string }[] = await this.db.dailyCheckIn.findMany({
+      where: { userId, status: 'REST', date: { gte: today } },
+      orderBy: { date: 'asc' },
+      select: { date: true },
+    });
+
+    const thisMonth = today.slice(0, 7);
+    const nextMonth = shiftDateString(`${thisMonth}-28`, 7).slice(0, 7);
+    const remaining: Record<string, number> = {};
+    for (const month of [thisMonth, nextMonth]) {
+      remaining[month] = Math.max(
+        0,
+        REST_DAYS_PER_MONTH - (await this.restDaysUsedIn(userId, month)),
+      );
+    }
+
+    return {
+      today,
+      perMonth: REST_DAYS_PER_MONTH,
+      maxDaysAhead: REST_DAY_MAX_DAYS_AHEAD,
+      upcoming: upcoming.map((r) => r.date),
+      remaining,
+    };
+  }
+
+  private restDaysUsedIn(userId: string, month: string): Promise<number> {
+    return this.db.dailyCheckIn.count({
+      where: { userId, status: 'REST', date: { startsWith: `${month}-` } },
+    });
+  }
+
   // ─── Pact Risk Escalation ───────────────────────────────
 
   private async escalatePactRisk(
@@ -325,18 +465,26 @@ export class StudyService {
       await this.userTimezone(userId),
       new Date(pact.startedAt),
     );
+    // Rest days are transparent: they neither count as a miss nor break a
+    // run of misses on either side of them.
     let consecutiveMissed = 0;
     let d = shiftDateString(today, -1);
-    for (let i = 0; i < GHOSTED_MISSED_DAYS && d >= pactStart; i++) {
+    for (
+      let steps = 0;
+      consecutiveMissed < GHOSTED_MISSED_DAYS &&
+      d >= pactStart &&
+      steps < MAX_RISK_LOOKBACK_DAYS;
+      steps++
+    ) {
       const record = await this.db.dailyCheckIn.findUnique({
         where: { userId_date: { userId, date: d } },
       });
       if (record?.status === 'MISSED') {
         consecutiveMissed++;
-        d = shiftDateString(d, -1);
-      } else {
+      } else if (record?.status !== 'REST') {
         break;
       }
+      d = shiftDateString(d, -1);
     }
 
     const partnerId = this.partnerOf(pact, userId);
