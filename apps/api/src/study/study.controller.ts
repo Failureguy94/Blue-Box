@@ -8,6 +8,7 @@ import {
   HttpCode,
   HttpStatus,
   Delete,
+  Put,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { StudyService } from './study.service.js';
@@ -15,7 +16,10 @@ import {
   StartSessionDto,
   CompleteSessionDto,
   RestDayDto,
+  SetPlanDto,
+  PlanTaskDoneDto,
 } from './dto/study.dto.js';
+import { PlanService } from './plan.service.js';
 import { ParseDatePipe } from '../common/pipes/parse-date.pipe.js';
 import { CurrentUser } from '../auth/decorators/index.js';
 
@@ -23,7 +27,10 @@ import { CurrentUser } from '../auth/decorators/index.js';
 @ApiBearerAuth()
 @Controller('study')
 export class StudyController {
-  constructor(private readonly studyService: StudyService) {}
+  constructor(
+    private readonly studyService: StudyService,
+    private readonly plans: PlanService,
+  ) {}
 
   // ─── Sessions ───────────────────────────────────────────
 
@@ -88,6 +95,31 @@ export class StudyController {
   @ApiOperation({ summary: "Complete today's check-in" })
   completeCheckIn(@CurrentUser('id') userId: string) {
     return this.studyService.completeCheckIn(userId);
+  }
+
+  // ─── Today's Plan ───────────────────────────────────────
+
+  @Get('plan/today')
+  @ApiOperation({ summary: "Today's plan (up to 3 tasks)" })
+  getPlan(@CurrentUser('id') userId: string) {
+    return this.plans.getToday(userId);
+  }
+
+  @Put('plan/today')
+  @ApiOperation({ summary: "Replace today's plan (before check-in)" })
+  setPlan(@CurrentUser('id') userId: string, @Body() dto: SetPlanDto) {
+    return this.plans.setToday(userId, dto.tasks);
+  }
+
+  @Post('plan/today/:taskId/done')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Tick (or untick with done=false) a task' })
+  setPlanTaskDone(
+    @CurrentUser('id') userId: string,
+    @Param('taskId') taskId: string,
+    @Body() dto: PlanTaskDoneDto,
+  ) {
+    return this.plans.setDone(userId, taskId, dto?.done ?? true);
   }
 
   // ─── Rest Days ──────────────────────────────────────────

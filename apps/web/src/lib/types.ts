@@ -78,6 +78,7 @@ export interface PartnerView {
   todayStatus: CheckInStatus;
   todayStudyMinutes: number;
   activeSession: { startedAt: string; plannedMinutes: number } | null;
+  todayPlan: PlanTask[];
   displayName?: string;
   avatarUrl?: string | null;
   identityVerified?: boolean;
@@ -210,4 +211,37 @@ export interface WeeklyReview {
   decision: "CONTINUE" | "END" | null;
   /** Show the card: undecided and within 3 days of the week ending. */
   open: boolean;
+}
+
+export type PlanTaskKind =
+  "CHAPTERS" | "QUESTIONS" | "PAGES" | "LECTURES" | "MOCK_TEST" | "REVISION";
+
+export const PLAN_TASK_KINDS: Record<PlanTaskKind, { one: string; many: string }> = {
+  QUESTIONS: { one: "question", many: "questions" },
+  CHAPTERS: { one: "chapter", many: "chapters" },
+  PAGES: { one: "page", many: "pages" },
+  LECTURES: { one: "lecture", many: "lectures" },
+  MOCK_TEST: { one: "mock test", many: "mock tests" },
+  REVISION: { one: "revision block", many: "revision blocks" }
+};
+
+export interface PlanTask {
+  id: string;
+  subject: string;
+  kind: PlanTaskKind;
+  quantity: number;
+  done: boolean;
+}
+
+export interface TodayPlan {
+  date: string;
+  /** Today is checked in: the plan can be ticked but not edited. */
+  locked: boolean;
+  tasks: PlanTask[];
+}
+
+/** "30 questions · Thermodynamics" */
+export function describePlanTask(t: Pick<PlanTask, "subject" | "kind" | "quantity">): string {
+  const k = PLAN_TASK_KINDS[t.kind];
+  return `${t.quantity} ${t.quantity === 1 ? k.one : k.many} · ${t.subject}`;
 }
