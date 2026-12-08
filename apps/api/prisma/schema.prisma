@@ -92,6 +92,7 @@ enum PactEventType {
   REVEAL_COMPLETED
   PACT_AT_RISK
   PACT_ENDED
+  NUDGE_SENT
 }
 
 enum ReactionType {
@@ -101,6 +102,13 @@ enum ReactionType {
   SEE_YOU_TOMORROW
   YOU_GOT_THIS
   PROUD_OF_YOU
+}
+
+// One row per notification actually sent, keyed by the user's local date.
+// The unique index is what stops a job run or a double click sending twice.
+enum NotificationKind {
+  STUDY_REMINDER
+  NUDGE_SENT
 }
 
 enum ReportReason {
@@ -150,6 +158,8 @@ model User {
   revealConsents    RevealConsent[]
   reportsFiled      Report[]             @relation("ReportReporter")
   reportsReceived   Report[]             @relation("ReportReported")
+
+  notificationLogs NotificationLog[]
 
   identityVerification  IdentityVerification?  @relation("VerificationSubject")
   verificationsReviewed IdentityVerification[] @relation("VerificationReviewer")
@@ -250,6 +260,8 @@ model AnonymousProfile {
   scheduleEndMinutes      Int
   dailyStudyTargetMinutes Int
   bio                     String   @default("")
+  // Study reminder and nudge emails. Off means in-app only.
+  emailReminders          Boolean  @default(true)
   createdAt               DateTime @default(now())
   updatedAt               DateTime @updatedAt
 
@@ -418,4 +430,19 @@ model Report {
   @@index([status])
   @@index([reportedUserId])
   @@map("reports")
+}
+
+// ─── Notifications ──────────────────────────────────────
+
+model NotificationLog {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      NotificationKind
+  // The local calendar date (YYYY-MM-DD) the notification belongs to
+  date      String
+  createdAt DateTime         @default(now())
+
+  @@unique([userId, kind, date])
+  @@map("notification_logs")
 }

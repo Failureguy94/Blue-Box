@@ -17,6 +17,7 @@ export default function DashboardPage() {
   const [checkInBusy, setCheckInBusy] = useState(false);
   const [justCheckedIn, setJustCheckedIn] = useState(false);
   const [error, setError] = useState("");
+  const [nudged, setNudged] = useState(false);
 
   const loadAll = useCallback(async () => {
     const [s, t, h, p] = await Promise.allSettled([
@@ -46,8 +47,11 @@ export default function DashboardPage() {
       "pact:revealed"
     ];
     events.forEach((e) => socket.on(e, refresh));
+    const onNudge = () => setNudged(true);
+    socket.on("partner:nudge", onNudge);
     return () => {
       events.forEach((e) => socket.off(e, refresh));
+      socket.off("partner:nudge", onNudge);
     };
   }, [loadAll]);
 
@@ -92,6 +96,11 @@ export default function DashboardPage() {
       </span>
       <h1 style={{ fontSize: "1.7rem", marginTop: "0.2rem" }}>Your ledger</h1>
       <VerifyPrompt />
+      {nudged && today?.status !== "COMPLETED" && (
+        <div className="card nudge-banner" role="status">
+          <strong>Your partner nudged you.</strong> They're waiting to see you show up today.
+        </div>
+      )}
       <StatTiles stats={stats} />
 
       <div className="grid-2" style={{ marginTop: "1.1rem" }}>

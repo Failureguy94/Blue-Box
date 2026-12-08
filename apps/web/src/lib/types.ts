@@ -22,6 +22,7 @@ export interface Profile {
   scheduleEndMinutes: number;
   dailyStudyTargetMinutes: number;
   bio: string;
+  emailReminders: boolean;
 }
 
 export interface Stats {
@@ -89,6 +90,10 @@ export interface ActivePact {
   revealEligibleAt: string | null;
   revealEligible: boolean;
   myRevealConsent: boolean | null;
+  /** You already nudged your partner today. */
+  nudgedToday: boolean;
+  /** Your partner still owes today's check-in and you haven't nudged yet. */
+  canNudge: boolean;
   partner: PartnerView;
 }
 

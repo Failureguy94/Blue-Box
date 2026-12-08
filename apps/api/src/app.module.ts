@@ -15,10 +15,12 @@ import { WebsocketModule } from './websocket/websocket.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { VerificationModule } from './verification/verification.module';
 import { JobsModule } from './jobs/jobs.module';
+import { MailModule } from './mail/mail.module';
 import { envValidationSchema } from './config/env.validation';
-// MailModule and TurnstileModule are Phase 2+. Their services call
-// ConfigService.getOrThrow() in their constructors, so registering them here
-// would make RESEND_API_KEY / TURNSTILE_SECRET_KEY boot-critical again.
+// MailModule is global and optional: without RESEND_API_KEY / EMAIL_FROM it
+// skips every send instead of failing boot. TurnstileModule is Phase 2+: its
+// service calls ConfigService.getOrThrow() in its constructor, so registering
+// it here would make TURNSTILE_SECRET_KEY boot-critical again.
 // SessionsModule (Redis) is likewise unregistered: nothing consumes it since
 // refresh tokens moved to Postgres, and registering it opens a Redis
 // connection that logs errors whenever Redis is not running.
@@ -51,6 +53,7 @@ import { envValidationSchema } from './config/env.validation';
     PrismaModule,
     VerificationModule,
     JobsModule,
+    MailModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

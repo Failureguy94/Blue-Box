@@ -21,6 +21,7 @@ export default function ProfilePage() {
   const [scheduleStart, setScheduleStart] = useState("18:00");
   const [scheduleEnd, setScheduleEnd] = useState("22:00");
   const [dailyTarget, setDailyTarget] = useState(120);
+  const [emailReminders, setEmailReminders] = useState(true);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -35,6 +36,7 @@ export default function ProfilePage() {
       setScheduleStart(minutesToTime(profile.scheduleStartMinutes));
       setScheduleEnd(minutesToTime(profile.scheduleEndMinutes));
       setDailyTarget(profile.dailyStudyTargetMinutes);
+      setEmailReminders(profile.emailReminders ?? true);
     }
   }, [profile]);
 
@@ -60,7 +62,8 @@ export default function ProfilePage() {
           bio,
           scheduleStartMinutes: timeToMinutes(scheduleStart),
           scheduleEndMinutes: timeToMinutes(scheduleEnd),
-          dailyStudyTargetMinutes: dailyTarget
+          dailyStudyTargetMinutes: dailyTarget,
+          emailReminders
         }
       });
       await refreshProfile();
@@ -141,6 +144,17 @@ export default function ProfilePage() {
             <label>
               Bio
               <textarea value={bio} onChange={(e) => setBio(e.target.value)} maxLength={280} />
+            </label>
+            <label className="check-row">
+              <input
+                type="checkbox"
+                checked={emailReminders}
+                onChange={(e) => setEmailReminders(e.target.checked)}
+              />
+              <span>
+                Email me if I haven't checked in an hour before my study window ends, and when my
+                partner nudges me
+              </span>
             </label>
             {error && <p className="error-text">{error}</p>}
             {saved && <p className="success-text">Saved.</p>}
