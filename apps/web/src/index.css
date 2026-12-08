@@ -1660,3 +1660,11 @@ input[type="range"]::-moz-range-thumb {
   color: var(--text-dim);
   text-decoration: line-through;
 }
+
+.report-details {
+  margin: 0 0 0.8rem;
+  padding: 0.5rem 0.8rem;
+  border-left: 3px solid var(--border);
+  color: var(--text-dim);
+  white-space: pre-wrap;
+}

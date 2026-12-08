@@ -20,6 +20,7 @@ export default function ReportPage() {
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [alsoBlock, setAlsoBlock] = useState(false);
 
   useEffect(() => {
     void api<ActivePact | null>("/pacts/active")
@@ -37,6 +38,9 @@ export default function ReportPage() {
         method: "POST",
         body: { pactId: pact.id, reason, details }
       });
+      if (alsoBlock) {
+        await api(`/pacts/${pact.id}/block`, { method: "POST" });
+      }
       setDone(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not submit report");
@@ -51,8 +55,13 @@ export default function ReportPage() {
         <h2>Report your partner</h2>
         {done ? (
           <>
-            <p className="success-text">Report submitted. Our moderation team will review it.</p>
-            <button onClick={() => navigate("/pact")}>Back to pact</button>
+            <p className="success-text">
+              Report submitted. Our moderation team will review it.
+              {alsoBlock && " You've blocked this person and the pact has ended."}
+            </p>
+            <button onClick={() => navigate(alsoBlock ? "/matching" : "/pact")}>
+              {alsoBlock ? "Find a new partner" : "Back to pact"}
+            </button>
           </>
         ) : pact ? (
           <form onSubmit={handleSubmit}>
@@ -80,6 +89,16 @@ export default function ReportPage() {
                 onChange={(e) => setDetails(e.target.value)}
                 maxLength={1000}
               />
+            </label>
+            <label className="check-row">
+              <input
+                type="checkbox"
+                checked={alsoBlock}
+                onChange={(e) => setAlsoBlock(e.target.checked)}
+              />
+              <span>
+                Also block this person. This ends the pact and you'll never be matched again.
+              </span>
             </label>
             {error && <p className="error-text">{error}</p>}
             <button type="submit" className="danger" disabled={busy}>

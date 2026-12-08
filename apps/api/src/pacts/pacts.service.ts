@@ -170,6 +170,11 @@ export class PactsService {
             select: { pactId: true, actorUserId: true },
           });
     const endedBy = new Map(endEvents.map((e) => [e.pactId, e.actorUserId]));
+    const blocks: { blockedId: string }[] = await this.db.block.findMany({
+      where: { blockerId: userId },
+      select: { blockedId: true },
+    });
+    const blocked = new Set(blocks.map((b) => b.blockedId));
 
     return Promise.all(
       pacts.map(async (pact: any) => {
@@ -184,6 +189,7 @@ export class PactsService {
           endedAt: pact.endedAt,
           endReason: pact.endReason,
           endedByMe: endedBy.get(pact.id) === userId,
+          blockedByMe: blocked.has(partnerId),
           partnerAnonymousCode: partnerProfile?.anonymousCode ?? 'Unknown',
           partnerStudyGoal: partnerProfile?.studyGoal ?? '',
         };
@@ -266,6 +272,27 @@ export class PactsService {
    * One nudge per sender per local day, only while the partner still owes
    * today's check-in. Emails the partner unless they turned reminders off.
    */
+  /**
+   * Block a current or past pact partner: they are never matched with you
+   * again, in either direction. A live pact ends (reason SAFETY, which, like
+   * any leave, isn't penalised). Takes the pact id so user ids stay hidden.
+   */
+  async blockPartner(userId: string, pactId: string) {
+    const pact = await this.getOwnedPact(userId, pactId);
+    const partnerId = this.partnerOf(pact, userId);
+
+    await this.db.block.createMany({
+      data: [{ blockerId: userId, blockedId: partnerId }],
+      skipDuplicates: true,
+    });
+
+    const live = LIVE_STATUSES.includes(pact.status);
+    if (live) {
+      await this.endPact(userId, pactId, EndPactReasonDto.SAFETY);
+    }
+    return { blocked: true, endedPact: live };
+  }
+
   async nudgePartner(userId: string, pactId: string) {
     const pact = await this.getOwnedPact(userId, pactId);
     if (!LIVE_STATUSES.includes(pact.status)) {

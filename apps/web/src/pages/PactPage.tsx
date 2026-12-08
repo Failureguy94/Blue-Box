@@ -92,6 +92,7 @@ export default function PactPage() {
   const [nudgeNotice, setNudgeNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [confirmBlock, setConfirmBlock] = useState(false);
   const [endReason, setEndReason] = useState<EndPactReason>("NOT_A_FIT");
   const [findNew, setFindNew] = useState(true);
   const [lastPact, setLastPact] = useState<PactHistoryItem | null>(null);
@@ -219,6 +220,21 @@ export default function PactPage() {
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not record choice");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function blockPartner() {
+    if (!pact) return;
+    setError("");
+    setBusy(true);
+    try {
+      await api(`/pacts/${pact.id}/block`, { method: "POST" });
+      setConfirmBlock(false);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not block");
     } finally {
       setBusy(false);
     }
@@ -599,7 +615,23 @@ export default function PactPage() {
             </button>
           )}
           <p className="muted" style={{ marginTop: "1rem", marginBottom: 0 }}>
-            Something wrong? <Link to="/report">Report your partner</Link>.
+            Something wrong? <Link to="/report">Report your partner</Link>
+            {" or "}
+            {confirmBlock ? (
+              <>
+                <button className="danger" onClick={() => void blockPartner()} disabled={busy}>
+                  Confirm: block and end pact
+                </button>{" "}
+                <button className="ghost" onClick={() => setConfirmBlock(false)}>
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button className="ghost" onClick={() => setConfirmBlock(true)}>
+                block them
+              </button>
+            )}
+            . Blocking ends the pact and you'll never be matched again.
           </p>
         </div>
       </div>

@@ -115,6 +115,15 @@ export class PactsController {
     );
   }
 
+  @Post(':id/block')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Block this pact partner (ends a live pact; never matched again)',
+  })
+  block(@CurrentUser('id') userId: string, @Param('id') pactId: string) {
+    return this.pactsService.blockPartner(userId, pactId);
+  }
+
   @Post(':id/nudge')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

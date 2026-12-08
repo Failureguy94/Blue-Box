@@ -7,6 +7,10 @@ import {
 import { randomInt } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateProfileDto, UpdateProfileDto } from './dto/index.js';
+import {
+  CONTACT_INFO_MESSAGE,
+  findContactInfo,
+} from '../common/utils/contact-filter.js';
 
 // Helper type to access Prisma model delegates via casting
 type PrismaDelegate = any;
@@ -31,6 +35,7 @@ export class UsersService {
     }
 
     this.validateSchedule(dto.scheduleStartMinutes, dto.scheduleEndMinutes);
+    this.rejectContactInfo(dto);
 
     const anonymousCode = await this.generateAnonymousCode();
 
@@ -101,6 +106,8 @@ export class UsersService {
       }
     }
 
+    this.rejectContactInfo(dto);
+
     if (
       dto.scheduleStartMinutes !== undefined ||
       dto.scheduleEndMinutes !== undefined
@@ -138,6 +145,16 @@ export class UsersService {
    * Public accountability view of a user, safe to show a partner.
    * Never exposes email, display name, or any private identity.
    */
+  /** Bio and study goal are shown to partners: no contact details. */
+  private rejectContactInfo(dto: { bio?: string; studyGoal?: string }) {
+    if (dto.studyGoal && findContactInfo(dto.studyGoal)) {
+      throw new BadRequestException(`Your study goal ${CONTACT_INFO_MESSAGE}`);
+    }
+    if (dto.bio && findContactInfo(dto.bio)) {
+      throw new BadRequestException(`Your bio ${CONTACT_INFO_MESSAGE}`);
+    }
+  }
+
   async getPartnerView(userId: string) {
     const [profile, stats, verification] = await Promise.all([
       this.getProfile(userId),

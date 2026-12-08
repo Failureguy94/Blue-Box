@@ -79,6 +79,7 @@ describe('MatchingService.joinQueue', () => {
         findMany: jest.fn(() => Promise.resolve([])),
       },
       report: { findMany: jest.fn(() => Promise.resolve([])) },
+      block: { findMany: jest.fn(() => Promise.resolve([])) },
       matchQueueEntry: {
         updateMany: jest.fn(() => {
           calls.push('expire');
@@ -270,7 +271,7 @@ describe('MatchingService exam-date bonus', () => {
 });
 
 describe('MatchingService excluded partners', () => {
-  it('never offers a past partner or anyone either side reported', async () => {
+  it('never offers a past partner, anyone either side reported, or anyone either side blocked', async () => {
     const db = {
       identityVerification: {
         findUnique: jest.fn(() => Promise.resolve({ status: 'APPROVED' })),
@@ -293,6 +294,14 @@ describe('MatchingService excluded partners', () => {
           ]),
         ),
       },
+      block: {
+        findMany: jest.fn(() =>
+          Promise.resolve([
+            { blockerId: 'me', blockedId: 'blocked-by-me' },
+            { blockerId: 'blocked-me', blockedId: 'me' },
+          ]),
+        ),
+      },
       matchQueueEntry: { findMany: jest.fn(() => Promise.resolve([])) },
     };
     const service = new MatchingService(db as never, {} as never);
@@ -310,7 +319,15 @@ describe('MatchingService excluded partners', () => {
       ]
     )[0].where;
     expect([...where.userId.notIn].sort()).toEqual(
-      ['accuser', 'ex-partner', 'harasser', 'me', 'old-partner'].sort(),
+      [
+        'accuser',
+        'blocked-by-me',
+        'blocked-me',
+        'ex-partner',
+        'harasser',
+        'me',
+        'old-partner',
+      ].sort(),
     );
   });
 });

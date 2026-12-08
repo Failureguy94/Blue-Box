@@ -213,6 +213,14 @@ Excluded:
 - One-sided reveal
 - Reveal pressure mechanics
 
+### 11. Safety
+
+Priority: P0
+
+- Block: a user can block a current or past pact partner (from the pact page, the report form or pact history). A live pact ends (reason SAFETY, not penalised) and the two are never matched again, in either direction.
+- Report review: moderators see open reports with both sides' anonymous profile text, the pact's recent events, reactions and plan subjects, and prior reports. Actions: dismiss, warn (in-app and email), end the pact (MODERATION), or suspend (the account is signed out of everything, leaves the queue and its live pact ends). Each report can be acted on once.
+- Contact filter: bios, study goals and plan subjects can't contain phone numbers, emails, links, @handles or "find me on <app>".
+
 ## Launch Phases
 
 ### Phase 1: Foundation

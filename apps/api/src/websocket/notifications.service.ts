@@ -10,6 +10,7 @@ export type PartnerEvent =
   | 'partner:rest_day'
   | 'pact:week_completed'
   | 'partner:plan_updated'
+  | 'moderation:warning'
   | 'pact:created'
   | 'pact:at_risk'
   | 'pact:ended'

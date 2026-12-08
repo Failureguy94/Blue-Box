@@ -43,6 +43,15 @@ export default function ProfilePage() {
     }
   }, [profile]);
 
+  async function block(pactId: string) {
+    try {
+      await api(`/pacts/${pactId}/block`, { method: "POST" });
+      setPactHistory((hs) => hs.map((h) => (h.id === pactId ? { ...h, blockedByMe: true } : h)));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not block");
+    }
+  }
+
   useEffect(() => {
     void api<PactHistoryItem[]>("/pacts/history")
       .then(setPactHistory)
@@ -230,6 +239,14 @@ export default function ProfilePage() {
                 <span className="when">
                   {new Date(h.startedAt).toLocaleDateString()} –{" "}
                   {new Date(h.endedAt).toLocaleDateString()}
+                  {" · "}
+                  {h.blockedByMe ? (
+                    <span className="muted">Blocked</span>
+                  ) : (
+                    <button className="ghost" onClick={() => void block(h.id)}>
+                      Block
+                    </button>
+                  )}
                 </span>
               </li>
             ))}
