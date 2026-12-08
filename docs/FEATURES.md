@@ -80,6 +80,7 @@ Included:
 - Partner anonymous profile
 - Daily accountability status
 - Pact history
+- Ending a pact with a private reason (not a fit, schedule changed, exam done, safety, other). Leaving is never penalised, only ghosting is. The leaver can rejoin the queue in the same step, and the partner gets a one-tap "Find a new partner" with a kind explanation of how the pact ended.
 
 ### 5. Study Sessions
 

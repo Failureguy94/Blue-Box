@@ -13,7 +13,11 @@ import {
   claimNotification,
   hasNotification,
 } from '../notifications/notification-log.js';
-import { SendReactionDto, RevealConsentDto } from './dto/pact.dto.js';
+import {
+  SendReactionDto,
+  RevealConsentDto,
+  EndPactReasonDto,
+} from './dto/pact.dto.js';
 import { localDateString } from '../common/utils/date.util.js';
 import { clampLimit } from '../common/utils/pagination.util.js';
 
@@ -113,6 +117,20 @@ export class PactsService {
       orderBy: { endedAt: 'desc' },
     });
 
+    // Who ended each pact: the PACT_ENDED actor (the leaver, or the silent
+    // user for a ghosted pact).
+    const endEvents: { pactId: string; actorUserId: string | null }[] =
+      pacts.length === 0
+        ? []
+        : await this.db.pactEvent.findMany({
+            where: {
+              pactId: { in: pacts.map((p: any) => p.id) },
+              type: 'PACT_ENDED',
+            },
+            select: { pactId: true, actorUserId: true },
+          });
+    const endedBy = new Map(endEvents.map((e) => [e.pactId, e.actorUserId]));
+
     return Promise.all(
       pacts.map(async (pact: any) => {
         const partnerId = this.partnerOf(pact, userId);
@@ -125,6 +143,7 @@ export class PactsService {
           startedAt: pact.startedAt,
           endedAt: pact.endedAt,
           endReason: pact.endReason,
+          endedByMe: endedBy.get(pact.id) === userId,
           partnerAnonymousCode: partnerProfile?.anonymousCode ?? 'Unknown',
           partnerStudyGoal: partnerProfile?.studyGoal ?? '',
         };
@@ -328,7 +347,12 @@ export class PactsService {
 
   // ─── End Pact ───────────────────────────────────────────
 
-  async endPact(userId: string, pactId: string) {
+  /**
+   * Leave a pact. Leaving is never penalised (only ghosting is). The reason
+   * is kept in the PACT_ENDED event for product analytics and is never shown
+   * to the partner.
+   */
+  async endPact(userId: string, pactId: string, reason?: EndPactReasonDto) {
     const pact = await this.getOwnedPact(userId, pactId);
 
     if (!LIVE_STATUSES.includes(pact.status)) {
@@ -349,7 +373,7 @@ export class PactsService {
         pactId: pact.id,
         actorUserId: userId,
         type: 'PACT_ENDED',
-        metadata: { reason: 'USER_LEFT' },
+        metadata: { reason: 'USER_LEFT', leaveReason: reason ?? null },
       },
     });
 
