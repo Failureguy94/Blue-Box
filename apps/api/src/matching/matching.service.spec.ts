@@ -212,6 +212,63 @@ describe('MatchingService.assessPair', () => {
   });
 });
 
+describe('MatchingService exam-date bonus', () => {
+  const person = (examDate: string | null, goal = 'JEE Advanced 2027') => ({
+    userId: examDate ?? 'none',
+    entryId: examDate ?? 'none',
+    reliabilityScore: 100,
+    profile: {
+      age: 20,
+      timezone: 'Asia/Kolkata',
+      scheduleStartMinutes: 18 * 60,
+      scheduleEndMinutes: 22 * 60,
+      studyGoal: goal,
+      examDate,
+    },
+  });
+  const assess = (a: unknown, b: unknown) =>
+    (
+      new MatchingService({} as never, {} as never) as unknown as {
+        assessPair: (
+          a: unknown,
+          b: unknown,
+        ) => { score: number; eligible: boolean };
+      }
+    ).assessPair(a, b);
+
+  // Different goals keep the base score below 100 so the bonus is visible.
+  const base = assess(
+    person(null, 'GATE CSE'),
+    person(null, 'UPSC prelims'),
+  ).score;
+
+  it('adds 10 when both exams are within 30 days of each other', () => {
+    expect(
+      assess(
+        person('2027-02-01', 'GATE CSE'),
+        person('2027-03-03', 'UPSC prelims'),
+      ).score,
+    ).toBe(base + 10);
+  });
+
+  it('adds nothing when the exams are further apart, or one is missing', () => {
+    expect(
+      assess(
+        person('2027-02-01', 'GATE CSE'),
+        person('2027-03-04', 'UPSC prelims'),
+      ).score,
+    ).toBe(base);
+    expect(
+      assess(person('2027-02-01', 'GATE CSE'), person(null, 'UPSC prelims'))
+        .score,
+    ).toBe(base);
+  });
+
+  it('never goes above 100', () => {
+    expect(assess(person('2027-05-20'), person('2027-05-20')).score).toBe(100);
+  });
+});
+
 describe('MatchingService excluded partners', () => {
   it('never offers a past partner or anyone either side reported', async () => {
     const db = {

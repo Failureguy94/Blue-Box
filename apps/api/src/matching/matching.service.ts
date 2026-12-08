@@ -7,7 +7,10 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { NotificationsService } from '../websocket/notifications.service.js';
-import { timezoneOffsetMinutes } from '../common/utils/date.util.js';
+import {
+  daysBetween,
+  timezoneOffsetMinutes,
+} from '../common/utils/date.util.js';
 import {
   dailyOverlapMinutes,
   windowLength,
@@ -30,6 +33,9 @@ export const MAX_TIMEZONE_GAP_MINUTES = 3 * 60;
 export const MIN_SHARED_STUDY_MINUTES = 60;
 /** Partners' (verified) ages may differ by at most this many years. */
 export const MAX_AGE_GAP_YEARS = 4;
+/** Bonus points when both exam dates fall within EXAM_DATE_WINDOW_DAYS. */
+export const EXAM_DATE_BONUS = 10;
+export const EXAM_DATE_WINDOW_DAYS = 30;
 
 /** Thrown inside the pact transaction to roll it back when a race is lost. */
 class MatchClaimLostError extends Error {}
@@ -238,11 +244,22 @@ export class MatchingService {
     const reliabilityScore =
       1 - Math.abs(a.reliabilityScore - b.reliabilityScore) / 100;
 
-    const score =
+    // Same exam season: both partners face the same deadline pressure.
+    const examBonus = this.sameExamSeason(
+      a.profile.examDate,
+      b.profile.examDate,
+    )
+      ? EXAM_DATE_BONUS
+      : 0;
+
+    const score = Math.min(
+      100,
       timezoneScore * 30 +
-      scheduleScore * 30 +
-      goalScore * 20 +
-      reliabilityScore * 20;
+        scheduleScore * 30 +
+        goalScore * 20 +
+        reliabilityScore * 20 +
+        examBonus,
+    );
 
     const eligible =
       Math.abs(a.profile.age - b.profile.age) <= MAX_AGE_GAP_YEARS &&
@@ -250,6 +267,11 @@ export class MatchingService {
       overlap >= Math.min(MIN_SHARED_STUDY_MINUTES, shorterWindow);
 
     return { score: Math.round(score * 10) / 10, eligible };
+  }
+
+  private sameExamSeason(a?: string | null, b?: string | null): boolean {
+    if (!a || !b) return false;
+    return Math.abs(daysBetween(a, b)) <= EXAM_DATE_WINDOW_DAYS;
   }
 
   private goalSimilarity(goalA: string, goalB: string): number {

@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import WeeklyReviewCard from "../components/WeeklyReviewCard";
 import LiveElapsed from "../components/LiveElapsed";
+import { examCountdown } from "../lib/exam";
 import { api } from "../lib/api";
 import { formatWindow } from "../lib/schedule";
 import { getSocket } from "../lib/socket";
@@ -353,6 +354,11 @@ export default function PactPage() {
           <p className="muted" style={{ marginBottom: "0.9rem" }}>
             {p.bio || "No bio."}
           </p>
+          {examCountdown(p.examDate) && (
+            <p style={{ marginTop: "-0.4rem" }}>
+              <span className="tag pending tnum">{examCountdown(p.examDate)}</span>
+            </p>
+          )}
           <div className="grid-2" style={{ gap: "0.6rem" }}>
             <div className="stat-tile accent">
               <div className="stat-value">

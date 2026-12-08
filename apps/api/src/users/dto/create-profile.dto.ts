@@ -10,6 +10,7 @@ import {
   MaxLength,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsExamDate } from '../../common/validators/is-exam-date.js';
 
 export enum GenderDto {
   MALE = 'MALE',
@@ -78,4 +79,14 @@ export class CreateProfileDto {
   @IsOptional()
   @IsBoolean()
   emailReminders?: boolean;
+
+  @ApiPropertyOptional({
+    example: '2027-02-06',
+    nullable: true,
+    description:
+      'Target exam date (YYYY-MM-DD), within 3 years. null clears it.',
+  })
+  @IsOptional()
+  @IsExamDate()
+  examDate?: string | null;
 }

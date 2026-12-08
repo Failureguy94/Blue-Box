@@ -47,6 +47,8 @@ export class UsersService {
           scheduleEndMinutes: dto.scheduleEndMinutes,
           dailyStudyTargetMinutes: dto.dailyStudyTargetMinutes,
           bio: dto.bio ?? '',
+          examDate: dto.examDate ?? null,
+          emailReminders: dto.emailReminders ?? true,
         },
       }),
       this.db.accountabilityStats.upsert({
@@ -155,6 +157,7 @@ export class UsersService {
       scheduleEndMinutes: profile.scheduleEndMinutes,
       dailyStudyTargetMinutes: profile.dailyStudyTargetMinutes,
       bio: profile.bio,
+      examDate: profile.examDate,
       currentStreak: stats?.currentStreak ?? 0,
       longestStreak: stats?.longestStreak ?? 0,
       reliabilityScore: stats?.reliabilityScore ?? 100,

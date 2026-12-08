@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { examDateBounds } from "../lib/exam";
 import { api } from "../lib/api";
 import { formatWindow, timeToMinutes } from "../lib/schedule";
 import { useAuth } from "../context/AuthContext";
@@ -27,6 +28,7 @@ export default function OnboardingPage() {
   const [scheduleEnd, setScheduleEnd] = useState("22:00");
   const [dailyTarget, setDailyTarget] = useState(120);
   const [bio, setBio] = useState("");
+  const [examDate, setExamDate] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -45,6 +47,7 @@ export default function OnboardingPage() {
           scheduleStartMinutes: timeToMinutes(scheduleStart),
           scheduleEndMinutes: timeToMinutes(scheduleEnd),
           dailyStudyTargetMinutes: dailyTarget,
+          ...(examDate ? { examDate } : {}),
           bio
         }
       });
@@ -143,6 +146,16 @@ export default function OnboardingPage() {
               step={15}
               value={dailyTarget}
               onChange={(e) => setDailyTarget(Number(e.target.value))}
+            />
+          </label>
+          <label>
+            Exam date (optional)
+            <input
+              type="date"
+              value={examDate}
+              min={examDateBounds().min}
+              max={examDateBounds().max}
+              onChange={(e) => setExamDate(e.target.value)}
             />
           </label>
           <label>
