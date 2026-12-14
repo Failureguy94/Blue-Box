@@ -2,19 +2,21 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api";
 import { getSocket } from "../lib/socket";
 import type { WeekTally, WeeklyReview } from "../lib/types";
+import { hoursMinutes, shortDate } from "../lib/format";
 
 function Column({ title, t }: { title: string; t: WeekTally }) {
   return (
     <div>
       <span className="eyebrow">{title}</span>
-      <p className="tnum" style={{ margin: "0.3rem 0 0", fontSize: "1.3rem" }}>
-        {t.completed}/7{" "}
-        <span className="muted" style={{ fontSize: "0.85rem" }}>
-          days
+      <p className="figure tnum" style={{ margin: "0.35rem 0 0.3rem", fontSize: "1.6rem" }}>
+        {t.completed}
+        <span className="muted" style={{ fontSize: "0.9rem", fontFamily: "var(--sans)" }}>
+          {" "}
+          / 7 days
         </span>
       </p>
-      <p className="muted tnum" style={{ margin: 0, fontSize: "0.85rem" }}>
-        {t.missed} missed · {t.rested} rest · {t.studyMinutes} min
+      <p className="muted small tnum" style={{ margin: 0 }}>
+        {t.missed} missed · {t.rested} rest · {hoursMinutes(t.studyMinutes)}
       </p>
     </div>
   );
@@ -79,14 +81,14 @@ export default function WeeklyReviewCard({
   }
 
   return (
-    <div className="card weekly-review">
-      <div className="card-head">
+    <div className="card weekly-review" style={{ borderColor: "var(--ink)" }}>
+      <div className="card-head" style={{ flexWrap: "wrap" }}>
         <h2>Week {review.weekIndex} is done</h2>
-        <span className="muted tnum">
-          {review.from} → {review.to}
+        <span className="muted small tnum">
+          {shortDate(`${review.from}T12:00:00`)} – {shortDate(`${review.to}T12:00:00`)}
         </span>
       </div>
-      <div className="grid-2" style={{ marginBottom: "0.9rem" }}>
+      <div className="week-cols">
         <Column title="You" t={review.me} />
         <Column title="Your partner" t={review.partner} />
       </div>
@@ -109,8 +111,8 @@ export default function WeeklyReviewCard({
           </button>
         </div>
       )}
-      <p className="muted" style={{ marginBottom: 0, fontSize: "0.82rem" }}>
-        Choosing to keep going is private. If you don't choose, the pact simply continues.
+      <p className="muted small" style={{ margin: "0.75rem 0 0" }}>
+        Your choice is private. If you don't choose, the pact simply continues.
       </p>
       {error && <p className="error-text">{error}</p>}
     </div>

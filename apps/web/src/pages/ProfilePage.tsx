@@ -5,6 +5,7 @@ import { useAuth } from "../context/AuthContext";
 import { examDateBounds } from "../lib/exam";
 import AnonymousMark from "../components/AnonymousMark";
 import type { PactHistoryItem } from "../lib/types";
+import { hoursMinutes, shortDate } from "../lib/format";
 
 interface SessionInfo {
   sessionId: string;
@@ -100,20 +101,22 @@ export default function ProfilePage() {
 
   return (
     <div>
-      <div className="partner-head" style={{ marginBottom: "1.2rem" }}>
-        <AnonymousMark seed={profile.anonymousCode} size={52} />
-        <div className="who">
-          <span className="eyebrow">Your anonymous identity</span>
-          <h1 style={{ fontSize: "1.5rem", margin: 0 }}>{profile.anonymousCode}</h1>
+      <div className="page-head">
+        <div className="partner-head">
+          <AnonymousMark seed={profile.anonymousCode} size={56} />
+          <div className="who">
+            <span className="eyebrow">What partners see instead of your name</span>
+            <h1 style={{ letterSpacing: "0.005em" }}>{profile.anonymousCode}</h1>
+          </div>
         </div>
       </div>
 
-      <div className="grid-2">
-        <div className="card">
-          <h2>Anonymous profile</h2>
-          <form onSubmit={handleSave}>
+      <div className="pact-grid">
+        <form onSubmit={handleSave} className="card" style={{ padding: "1.5rem" }}>
+          <fieldset>
+            <legend>Your goal</legend>
             <label>
-              Study goal
+              Exam or goal
               <input
                 value={studyGoal}
                 onChange={(e) => setStudyGoal(e.target.value)}
@@ -121,41 +124,10 @@ export default function ProfilePage() {
                 required
               />
             </label>
-            <div className="grid-2">
-              <label>
-                Window start
-                <input
-                  type="time"
-                  value={scheduleStart}
-                  onChange={(e) => setScheduleStart(e.target.value)}
-                />
-              </label>
-              <label>
-                Window end
-                <input
-                  type="time"
-                  value={scheduleEnd}
-                  onChange={(e) => setScheduleEnd(e.target.value)}
-                />
-              </label>
-            </div>
-            <p className="field-hint" style={{ marginTop: "-0.4rem" }}>
-              {formatWindow(timeToMinutes(scheduleStart), timeToMinutes(scheduleEnd))} local time.
-              An end time before the start runs past midnight.
-            </p>
             <label>
-              Daily target: {Math.floor(dailyTarget / 60)}h {dailyTarget % 60}m
-              <input
-                type="range"
-                min={15}
-                max={720}
-                step={15}
-                value={dailyTarget}
-                onChange={(e) => setDailyTarget(Number(e.target.value))}
-              />
-            </label>
-            <label>
-              Exam date (optional)
+              <span>
+                Exam date <span className="field-hint">(optional)</span>
+              </span>
               <input
                 type="date"
                 value={examDate}
@@ -164,9 +136,56 @@ export default function ProfilePage() {
                 onChange={(e) => setExamDate(e.target.value)}
               />
             </label>
+          </fieldset>
+
+          <fieldset>
+            <legend>When you study</legend>
+            <div className="grid-2">
+              <label>
+                From
+                <input
+                  type="time"
+                  value={scheduleStart}
+                  onChange={(e) => setScheduleStart(e.target.value)}
+                />
+              </label>
+              <label>
+                Until
+                <input
+                  type="time"
+                  value={scheduleEnd}
+                  onChange={(e) => setScheduleEnd(e.target.value)}
+                />
+              </label>
+            </div>
+            <p className="field-hint" style={{ margin: "-0.4rem 0 0" }}>
+              {formatWindow(timeToMinutes(scheduleStart), timeToMinutes(scheduleEnd))} your time (
+              {profile.timezone.replace(/_/g, " ")}). An end time before the start runs past
+              midnight.
+            </p>
+            <div>
+              <div className="target-readout">
+                <label htmlFor="daily-target">Daily study target</label>
+                <span className="figure tnum">{hoursMinutes(dailyTarget)}</span>
+              </div>
+              <input
+                id="daily-target"
+                type="range"
+                min={15}
+                max={720}
+                step={15}
+                value={dailyTarget}
+                onChange={(e) => setDailyTarget(Number(e.target.value))}
+              />
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>About you</legend>
             <label>
-              Bio
+              Short bio
               <textarea value={bio} onChange={(e) => setBio(e.target.value)} maxLength={280} />
+              <span className="field-hint">No names, numbers, links or handles.</span>
             </label>
             <label className="check-row">
               <input
@@ -179,80 +198,104 @@ export default function ProfilePage() {
                 partner nudges me
               </span>
             </label>
-            {error && <p className="error-text">{error}</p>}
-            {saved && <p className="success-text">Saved.</p>}
+          </fieldset>
+
+          {error && <p className="error-text">{error}</p>}
+          <div className="row">
             <button type="submit" disabled={busy}>
               {busy ? "Saving…" : "Save changes"}
             </button>
-          </form>
-        </div>
+            {saved && <span className="success-text">Saved.</span>}
+          </div>
+        </form>
 
-        <div>
+        <aside>
           <div className="card">
             <h2>Private account</h2>
-            <p className="muted">Never shown to partners before mutual reveal.</p>
-            <p>
-              <strong>{user?.displayName}</strong>
-              <br />
-              <span className="muted">{user?.email}</span>
+            <p className="muted small">
+              Never shown to a partner unless you both choose to reveal.
             </p>
-            <button className="danger" onClick={() => void logout()}>
+            <dl className="facts">
+              <div>
+                <dt>Name</dt>
+                <dd>{user?.displayName}</dd>
+              </div>
+              <div>
+                <dt>Email</dt>
+                <dd style={{ overflowWrap: "anywhere" }}>{user?.email}</dd>
+              </div>
+            </dl>
+            <button
+              className="secondary block"
+              style={{ marginTop: "1rem" }}
+              onClick={() => void logout()}
+            >
               Log out
             </button>
           </div>
 
           <div className="card">
-            <h2>Active sessions</h2>
-            <ul className="event-feed">
+            <h2>Signed-in devices</h2>
+            <ul className="rows">
               {sessions.map((s) => (
                 <li key={s.sessionId}>
                   <span>{s.deviceInfo.slice(0, 48)}</span>
-                  <span className="when">{new Date(s.lastActiveAt).toLocaleDateString()}</span>
+                  <span className="muted small">{shortDate(s.lastActiveAt)}</span>
                 </li>
               ))}
             </ul>
             {sessions.length > 1 && (
               <button
                 className="secondary"
-                style={{ marginTop: "0.8rem" }}
+                style={{ marginTop: "0.75rem" }}
                 onClick={() => void revokeOtherSessions()}
               >
                 Log out other devices
               </button>
             )}
           </div>
-        </div>
-      </div>
 
-      <div className="card">
-        <h2>Pact history</h2>
-        {pactHistory.length === 0 ? (
-          <p className="muted">No past pacts.</p>
-        ) : (
-          <ul className="event-feed">
-            {pactHistory.map((h) => (
-              <li key={h.id}>
-                <span>
-                  {h.partnerAnonymousCode} — {h.partnerStudyGoal} (
-                  {h.endReason.toLowerCase().replace("_", " ")})
-                </span>
-                <span className="when">
-                  {new Date(h.startedAt).toLocaleDateString()} –{" "}
-                  {new Date(h.endedAt).toLocaleDateString()}
-                  {" · "}
-                  {h.blockedByMe ? (
-                    <span className="muted">Blocked</span>
-                  ) : (
-                    <button className="ghost" onClick={() => void block(h.id)}>
-                      Block
-                    </button>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+          <div className="card">
+            <h2>Past pacts</h2>
+            {pactHistory.length === 0 ? (
+              <p className="muted small" style={{ margin: 0 }}>
+                None yet.
+              </p>
+            ) : (
+              <ul className="rows">
+                {pactHistory.map((h) => (
+                  <li key={h.id} style={{ alignItems: "flex-start" }}>
+                    <span>
+                      <strong style={{ fontFamily: "var(--serif)" }}>
+                        {h.partnerAnonymousCode}
+                      </strong>
+                      <br />
+                      <span className="muted small">
+                        {shortDate(h.startedAt)} – {shortDate(h.endedAt)} ·{" "}
+                        {END_LABELS[h.endReason] ?? h.endReason.toLowerCase().replace(/_/g, " ")}
+                      </span>
+                    </span>
+                    {h.blockedByMe ? (
+                      <span className="muted small">Blocked</span>
+                    ) : (
+                      <button className="link danger small" onClick={() => void block(h.id)}>
+                        Block
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </aside>
       </div>
     </div>
   );
 }
+
+const END_LABELS: Record<string, string> = {
+  GHOSTED: "went quiet",
+  USER_LEFT: "ended",
+  MUTUAL: "ended together",
+  MODERATION: "ended by a moderator"
+};

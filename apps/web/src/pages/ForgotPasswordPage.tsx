@@ -31,8 +31,8 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthShell>
-      <div className="card auth-card">
-        <h2>Reset password</h2>
+      <>
+        <h1>Reset password</h1>
         {sent ? (
           <p className="success-text">
             If an account with that email exists, a reset link has been sent.
@@ -49,15 +49,15 @@ export default function ForgotPasswordPage() {
               />
             </label>
             {error && <p className="error-text">{error}</p>}
-            <button type="submit" disabled={busy}>
+            <button type="submit" className="lg" disabled={busy}>
               {busy ? "Sending…" : "Send reset link"}
             </button>
           </form>
         )}
-        <p className="muted" style={{ marginTop: "1rem" }}>
+        <p className="after">
           <Link to="/login">Back to login</Link>
         </p>
-      </div>
+      </>
     </AuthShell>
   );
 }

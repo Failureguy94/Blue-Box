@@ -24,14 +24,14 @@ export default function BoxMark({
       {/* dashed connectors between the two boxes */}
       <path
         d="M6 17.5 L6 27 M42 17.5 L42 27 M24 24 L24 32"
-        stroke="var(--rule-strong)"
+        stroke="var(--line-strong)"
         strokeWidth="1"
         strokeDasharray="2 2.5"
       />
       {/* top box — open wireframe (anonymous) */}
       <path
         d="M24 3 L44 12 L24 21 L4 12 Z"
-        stroke="var(--text-dim)"
+        stroke="var(--text-2)"
         strokeWidth="1.6"
         strokeLinejoin="round"
       />
