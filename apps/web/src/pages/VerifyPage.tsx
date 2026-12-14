@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { getSocket } from "../lib/socket";
 import { useAuth } from "../context/AuthContext";
 import type { MyVerification } from "../lib/types";
+import Icon from "../components/Icon";
 
 /** Longest edge of the uploaded selfie; enough to review, small to store. */
 const MAX_EDGE = 720;
@@ -170,7 +171,7 @@ export default function VerifyPage() {
 
   if (!me) {
     return (
-      <div className="center-page">
+      <div className="narrow" style={{ paddingTop: "4vh" }}>
         <p className="muted">{error || "Loading…"}</p>
       </div>
     );
@@ -180,37 +181,37 @@ export default function VerifyPage() {
   const mmss = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`;
 
   return (
-    <div className="center-page">
-      <div className="card verify-card">
+    <div className="narrow" style={{ paddingTop: "4vh" }}>
+      <div className="verify-card">
         <span className="eyebrow">Identity verification</span>
 
         {me.status === "APPROVED" && (
           <>
-            <h2 style={{ marginTop: "0.3rem" }}>You're verified</h2>
+            <h1>You're verified</h1>
             <p className="muted">
               A reviewer confirmed you're a real person. Partners see a verified badge, and your
               selfie stays private unless you both choose to reveal.
             </p>
-            <Link to="/matching" style={{ borderBottom: "none" }}>
-              <button>Find a partner</button>
+            <Link to="/matching" className="btn lg">
+              Find a partner
             </Link>
           </>
         )}
 
         {me.status === "PENDING" && (
           <>
-            <h2 style={{ marginTop: "0.3rem" }}>Your selfie is being reviewed</h2>
+            <h1>Your selfie is being reviewed</h1>
             <p className="muted">
               A Blue-Box reviewer will check it, usually within a day. This page updates on its own
               when there's a decision.
             </p>
-            <span className="tag pending">Under review</span>
+            <span className="status idle">Under review</span>
           </>
         )}
 
         {me.status !== "APPROVED" && me.status !== "PENDING" && stage === "intro" && (
           <>
-            <h2 style={{ marginTop: "0.3rem" }}>Prove you're a real person</h2>
+            <h1>Prove you're a real person</h1>
             <p className="muted">
               Before you're matched, take a live selfie while doing a gesture we pick at random. A
               reviewer checks it once, so every partner on Blue-Box is a real, verified person.
@@ -222,23 +223,34 @@ export default function VerifyPage() {
               </div>
             )}
 
-            <ul className="verify-points">
+            <ul className="factor-list assure">
               <li>
-                <strong>Private.</strong> Your selfie is encrypted. Only a reviewer sees it, and
-                your partner sees it only if you both choose to reveal.
+                <Icon name="check" size={18} />
+                <div>
+                  <strong>Private</strong>
+                  Your selfie is encrypted. Only a reviewer sees it, and your partner sees it only
+                  if you both choose to reveal.
+                </div>
               </li>
               <li>
-                <strong>Deleted if rejected.</strong> A selfie that isn't approved is deleted
-                straight away.
+                <Icon name="check" size={18} />
+                <div>
+                  <strong>Deleted if rejected</strong>A selfie that isn't approved is deleted
+                  straight away.
+                </div>
               </li>
               <li>
-                <strong>Checks your profile.</strong> The reviewer confirms you look like your
-                profile: {profile?.age ?? "—"}, {formatGender(profile?.gender)}. These lock once you
-                submit, so fix them in <Link to="/profile">Profile</Link> first if needed.
+                <Icon name="check" size={18} />
+                <div>
+                  <strong>Checked against your profile</strong>
+                  The reviewer confirms you look like your profile: {profile?.age ?? "—"},{" "}
+                  {formatGender(profile?.gender)}. These lock once you submit, so fix them in{" "}
+                  <Link to="/profile">Profile</Link> first if needed.
+                </div>
               </li>
             </ul>
 
-            <button onClick={() => void start()} disabled={me.attemptsLeft === 0}>
+            <button className="lg" onClick={() => void start()} disabled={me.attemptsLeft === 0}>
               {me.status === "REJECTED" ? "Try again" : "Start verification"}
             </button>
             {me.attemptsLeft < 5 && (
@@ -252,10 +264,12 @@ export default function VerifyPage() {
         {(stage === "camera" || stage === "preview" || stage === "submitting") && gesture && (
           <>
             <div className="verify-gesture">
-              <span className="eyebrow">Do this in your selfie</span>
-              <p>{gesture}</p>
-              <span className={`verify-timer${expired ? " expired" : ""}`}>
-                {expired ? "Expired — start again" : `${mmss} left`}
+              <div>
+                <span className="eyebrow">Do this in your selfie</span>
+                <p>{gesture}</p>
+              </div>
+              <span className={`verify-timer${expired ? " expired" : ""}`} aria-live="polite">
+                {expired ? "Expired" : `${mmss} left`}
               </span>
             </div>
 

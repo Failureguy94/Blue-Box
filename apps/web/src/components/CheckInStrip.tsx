@@ -25,7 +25,11 @@ interface Props {
 
 export default function CheckInStrip({ history, targetMinutes, todayDate }: Props) {
   if (history.length === 0) {
-    return <span className="muted">No history yet — today is day one.</span>;
+    return (
+      <p className="muted small" style={{ margin: 0 }}>
+        Nothing here yet. Each day you check in fills a square.
+      </p>
+    );
   }
 
   // API returns newest-first; render oldest → newest, left to right.
@@ -60,35 +64,29 @@ export default function CheckInStrip({ history, targetMinutes, todayDate }: Prop
       </div>
       <div className="strip-legend" aria-hidden>
         <span>
-          <span
-            className="swatch"
-            style={{
-              background: "color-mix(in srgb, var(--ink) 30%, var(--card))",
-              border: "1px solid var(--ink)"
-            }}
-          />
-          light day
+          <span className="swatch" style={{ background: "var(--ink)" }} />
+          target met
         </span>
         <span>
           <span
             className="swatch"
-            style={{ background: "var(--ink)", border: "1px solid var(--ink)" }}
+            style={{ background: "color-mix(in srgb, var(--ink) 35%, var(--surface))" }}
           />
-          full target
+          part
         </span>
         <span>
           <span
             className="swatch"
             style={{
               background: "var(--bad-wash)",
-              border: "1px dashed var(--bad)"
+              border: "1px solid color-mix(in srgb, var(--bad) 55%, transparent)"
             }}
           />
           missed
         </span>
         <span>
           <span className="swatch rest-swatch" />
-          rest day
+          rest
         </span>
       </div>
     </>

@@ -4,8 +4,8 @@ import { examDateBounds } from "../lib/exam";
 import { api } from "../lib/api";
 import { formatWindow, timeToMinutes } from "../lib/schedule";
 import { useAuth } from "../context/AuthContext";
-import ThemeToggle from "../components/ThemeToggle";
-import BoxMark from "../components/BoxMark";
+import AuthShell from "../components/AuthShell";
+import { hoursMinutes } from "../lib/format";
 import type { Gender } from "../lib/types";
 
 const TIMEZONES = (
@@ -61,25 +61,19 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="center-page">
-      <div style={{ position: "fixed", top: "1.1rem", right: "1.25rem", zIndex: 5 }}>
-        <ThemeToggle />
-      </div>
-      <div className="card" style={{ width: "100%", maxWidth: 520 }}>
-        <div className="auth-brand" style={{ justifyContent: "flex-start", marginBottom: "1rem" }}>
-          <BoxMark size={22} />
-          Blue-Box
-        </div>
-        <span className="eyebrow">Step 2 of 2 · Anonymous profile</span>
-        <h2 style={{ marginTop: "0.3rem" }}>Build your anonymous profile</h2>
-        <p className="onboarding-steps">
-          Partners never see your name, email, or photo — only your discipline. Each field below is
-          used for matching and accountability, nothing else.
-        </p>
-        <form onSubmit={handleSubmit}>
+    <AuthShell wide>
+      <span className="eyebrow">Step 2 of 2</span>
+      <h1>Your anonymous profile</h1>
+      <p className="lead">
+        Partners never see your name, email or photo. They see your goal, your hours and whether you
+        showed up. Everything here is used for matching, nothing else.
+      </p>
+      <form onSubmit={handleSubmit} className="card" style={{ padding: "1.5rem" }}>
+        <fieldset>
+          <legend>About you</legend>
           <div className="grid-2">
             <label>
-              Age (18–30)
+              Age
               <input
                 type="number"
                 min={18}
@@ -88,68 +82,35 @@ export default function OnboardingPage() {
                 onChange={(e) => setAge(Number(e.target.value))}
                 required
               />
+              <span className="field-hint">Blue-Box is for ages 18 to 30.</span>
             </label>
             <label>
-              Gender (used for matching)
+              Gender
               <select value={gender} onChange={(e) => setGender(e.target.value as Gender)}>
                 <option value="MALE">Male</option>
                 <option value="FEMALE">Female</option>
               </select>
+              <span className="field-hint">Used only for matching.</span>
             </label>
           </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Your goal</legend>
           <label>
-            Timezone (aligns your study windows)
-            <select value={timezone} onChange={(e) => setTimezone(e.target.value)}>
-              {TIMEZONES.map((tz) => (
-                <option key={tz} value={tz}>
-                  {tz}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Study goal or exam (matches you with similar goals)
+            Exam or goal
             <input
               value={studyGoal}
               onChange={(e) => setStudyGoal(e.target.value)}
-              placeholder="e.g. JEE Advanced 2027, GATE CS, Placements"
+              placeholder="e.g. JEE Advanced 2027, GATE CS, placements"
               required
               maxLength={100}
             />
           </label>
-          <div className="grid-2">
-            <label>
-              Study window start
-              <input
-                type="time"
-                value={scheduleStart}
-                onChange={(e) => setScheduleStart(e.target.value)}
-                required
-              />
-            </label>
-            <label>
-              Study window end
-              <input
-                type="time"
-                value={scheduleEnd}
-                onChange={(e) => setScheduleEnd(e.target.value)}
-                required
-              />
-            </label>
-          </div>
           <label>
-            Daily study target: {Math.floor(dailyTarget / 60)}h {dailyTarget % 60}m
-            <input
-              type="range"
-              min={15}
-              max={720}
-              step={15}
-              value={dailyTarget}
-              onChange={(e) => setDailyTarget(Number(e.target.value))}
-            />
-          </label>
-          <label>
-            Exam date (optional)
+            <span>
+              Exam date <span className="field-hint">(optional)</span>
+            </span>
             <input
               type="date"
               value={examDate}
@@ -158,26 +119,84 @@ export default function OnboardingPage() {
               onChange={(e) => setExamDate(e.target.value)}
             />
           </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>When you study</legend>
+          <div className="grid-2">
+            <label>
+              From
+              <input
+                type="time"
+                value={scheduleStart}
+                onChange={(e) => setScheduleStart(e.target.value)}
+                required
+              />
+            </label>
+            <label>
+              Until
+              <input
+                type="time"
+                value={scheduleEnd}
+                onChange={(e) => setScheduleEnd(e.target.value)}
+                required
+              />
+            </label>
+          </div>
+          <p className="field-hint" style={{ margin: "-0.4rem 0 0" }}>
+            {formatWindow(timeToMinutes(scheduleStart), timeToMinutes(scheduleEnd))} your time.
+            Night owl? An end time before the start runs past midnight.
+          </p>
           <label>
-            Short anonymous bio (optional)
+            Time zone
+            <select value={timezone} onChange={(e) => setTimezone(e.target.value)}>
+              {TIMEZONES.map((tz) => (
+                <option key={tz} value={tz}>
+                  {tz.replace(/_/g, " ")}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div>
+            <div className="target-readout">
+              <label htmlFor="daily-target">Daily study target</label>
+              <span className="figure tnum">{hoursMinutes(dailyTarget)}</span>
+            </div>
+            <input
+              id="daily-target"
+              type="range"
+              min={15}
+              max={720}
+              step={15}
+              value={dailyTarget}
+              onChange={(e) => setDailyTarget(Number(e.target.value))}
+            />
+            <p className="field-hint" style={{ margin: 0 }}>
+              The bar you're held to every day. You can change it later.
+            </p>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>A line about you</legend>
+          <label>
+            <span>
+              Short bio <span className="field-hint">(optional)</span>
+            </span>
             <textarea
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               maxLength={280}
-              placeholder="What are you working toward? No names, no handles."
+              placeholder="What are you working toward? No names, numbers or handles."
             />
           </label>
-          {error && <p className="error-text">{error}</p>}
-          <button type="submit" disabled={busy}>
-            {busy ? "Saving…" : "Create profile"}
-          </button>
-          <p className="muted">
-            Preview: your window is{" "}
-            {formatWindow(timeToMinutes(scheduleStart), timeToMinutes(scheduleEnd))} local time.
-            Night owl? An end time before the start runs past midnight.
-          </p>
-        </form>
-      </div>
-    </div>
+        </fieldset>
+
+        {error && <p className="error-text">{error}</p>}
+        <button type="submit" className="lg" disabled={busy}>
+          {busy ? "Saving…" : "Create profile"}
+        </button>
+      </form>
+    </AuthShell>
   );
 }

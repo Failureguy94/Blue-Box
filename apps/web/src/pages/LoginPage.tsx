@@ -27,9 +27,9 @@ export default function LoginPage() {
 
   return (
     <AuthShell>
-      <div className="card auth-card">
-        <h2>Welcome back</h2>
-        <p className="muted">Log in to continue your streak.</p>
+      <>
+        <h1>Welcome back</h1>
+        <p className="lead">Log in to continue your streak.</p>
         <form onSubmit={handleSubmit}>
           <label>
             Email
@@ -42,7 +42,12 @@ export default function LoginPage() {
             />
           </label>
           <label>
-            Password
+            <span className="spread">
+              Password
+              <Link to="/forgot-password" className="small" style={{ fontWeight: 500 }}>
+                Forgot it?
+              </Link>
+            </span>
             <input
               type="password"
               value={password}
@@ -52,14 +57,14 @@ export default function LoginPage() {
             />
           </label>
           {error && <p className="error-text">{error}</p>}
-          <button type="submit" disabled={busy}>
+          <button type="submit" className="lg" disabled={busy}>
             {busy ? "Logging in…" : "Log in"}
           </button>
         </form>
-        <p className="muted" style={{ marginTop: "1rem" }}>
+        <p className="after">
           No account? <Link to="/register">Sign up</Link>
         </p>
-      </div>
+      </>
     </AuthShell>
   );
 }

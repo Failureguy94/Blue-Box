@@ -50,9 +50,10 @@ export default function ReportPage() {
   }
 
   return (
-    <div className="center-page">
-      <div className="card auth-card">
-        <h2>Report your partner</h2>
+    <div className="narrow" style={{ paddingTop: "4vh", maxWidth: 480 }}>
+      <div>
+        <h1>Report your partner</h1>
+        <p className="muted">Reports are confidential, and a moderator reviews every one.</p>
         {done ? (
           <>
             <p className="success-text">
@@ -69,7 +70,7 @@ export default function ReportPage() {
               <AnonymousMark seed={pact.partner.anonymousCode} size={36} />
               <div className="who">
                 <span className="code">{pact.partner.anonymousCode}</span>
-                <span className="muted">Reports are confidential.</span>
+                <span className="muted small">Your current partner</span>
               </div>
             </div>
             <label>
@@ -83,7 +84,9 @@ export default function ReportPage() {
               </select>
             </label>
             <label>
-              Details (optional)
+              <span>
+                What happened? <span className="field-hint">(optional)</span>
+              </span>
               <textarea
                 value={details}
                 onChange={(e) => setDetails(e.target.value)}

@@ -82,8 +82,8 @@ export default function AnonymousMark({
           display: "grid",
           placeItems: "center",
           background: "var(--ink)",
-          color: "var(--card)",
-          fontFamily: "var(--font-display)",
+          color: "var(--surface)",
+          fontFamily: "var(--serif)",
           fontWeight: 620,
           fontSize: size * 0.38
         }}
@@ -123,7 +123,7 @@ export default function AnonymousMark({
         height={size - 1}
         rx="8"
         fill="var(--ink-wash)"
-        stroke="var(--border)"
+        stroke="var(--line)"
       />
       {cells.map((row, y) =>
         row.map(

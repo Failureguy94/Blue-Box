@@ -3,26 +3,31 @@ import type { ReactNode } from "react";
 import BoxMark from "./BoxMark";
 import ThemeToggle from "./ThemeToggle";
 
-/**
- * Shared frame for the logged-out / pre-onboarding screens: a centered card
- * under the Blue-Box mark, with the paper⇄ink toggle pinned top-right so the
- * identity choice is available before login too.
- */
-export default function AuthShell({ children }: { children: ReactNode }) {
+/** Frame for the logged-out and pre-onboarding screens. */
+export default function AuthShell({
+  children,
+  wide = false
+}: {
+  children: ReactNode;
+  wide?: boolean;
+}) {
   return (
-    <>
-      <div style={{ position: "fixed", top: "1.1rem", right: "1.25rem", zIndex: 5 }}>
+    <div className="auth-wrap">
+      <div className="auth-top">
+        <Link to="/" className="brand">
+          <BoxMark />
+          Blue-Box
+        </Link>
         <ThemeToggle />
       </div>
-      <div className="center-page">
-        <div className="auth-card">
-          <Link to="/" className="auth-brand" style={{ borderBottom: "none" }}>
-            <BoxMark size={24} />
-            Blue-Box
-          </Link>
+      <main className="auth-main">
+        <div
+          className={wide ? "auth-card onboard" : "auth-card"}
+          style={wide ? { maxWidth: 560 } : undefined}
+        >
           {children}
         </div>
-      </div>
-    </>
+      </main>
+    </div>
   );
 }

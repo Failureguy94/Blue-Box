@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../lib/api";
-import {
-  PLAN_TASK_KINDS,
-  describePlanTask,
-  type PlanTaskKind,
-  type TodayPlan as TodayPlanData
-} from "../lib/types";
+import { PLAN_TASK_KINDS, type PlanTaskKind, type TodayPlan as TodayPlanData } from "../lib/types";
 
 interface Draft {
   subject: string;
@@ -100,17 +95,26 @@ export default function TodayPlan() {
     <div className="card">
       <div className="card-head">
         <h2>Today's plan</h2>
-        {!editing && !plan.locked && plan.tasks.length > 0 && (
-          <button className="ghost" onClick={startEditing}>
-            Edit
-          </button>
+        {!editing && plan.tasks.length > 0 && (
+          <span className="muted small tnum">
+            {plan.tasks.filter((t) => t.done).length} of {plan.tasks.length} done
+            {!plan.locked && (
+              <>
+                {" · "}
+                <button className="link" onClick={startEditing}>
+                  Edit
+                </button>
+              </>
+            )}
+          </span>
         )}
       </div>
 
       {editing ? (
         <div className="stack-sm">
-          <p className="muted" style={{ margin: 0 }}>
-            Up to {MAX_TASKS} concrete tasks. Your partner will see them.
+          <p className="muted small" style={{ margin: 0 }}>
+            Up to {MAX_TASKS} concrete tasks, like "30 questions · Thermodynamics". Your partner
+            sees them and what you tick off.
           </p>
           {drafts.map((d, i) => (
             <div className="plan-row" key={i}>
@@ -172,7 +176,7 @@ export default function TodayPlan() {
         </div>
       ) : plan.tasks.length === 0 ? (
         <p className="muted" style={{ margin: 0 }}>
-          {plan.locked ? "No plan was set today." : "No plan yet."}
+          No plan was set today.
         </p>
       ) : (
         <ul className="plan-list">
@@ -184,15 +188,21 @@ export default function TodayPlan() {
                   checked={t.done}
                   onChange={(e) => void toggle(t.id, e.target.checked)}
                 />
-                <span className={t.done ? "plan-done" : undefined}>{describePlanTask(t)}</span>
+                <span className={t.done ? "plan-done" : undefined}>
+                  <span className="qty">
+                    {t.quantity}{" "}
+                    {t.quantity === 1 ? PLAN_TASK_KINDS[t.kind].one : PLAN_TASK_KINDS[t.kind].many}
+                  </span>{" "}
+                  · {t.subject}
+                </span>
               </label>
             </li>
           ))}
         </ul>
       )}
       {plan.locked && plan.tasks.length > 0 && (
-        <p className="muted" style={{ marginBottom: 0, fontSize: "0.82rem" }}>
-          Checked in, so the plan is fixed for today. You can still tick tasks off.
+        <p className="muted small" style={{ margin: "0.75rem 0 0" }}>
+          You've checked in, so the plan is fixed for today. You can still tick tasks off.
         </p>
       )}
       {error && <p className="error-text">{error}</p>}

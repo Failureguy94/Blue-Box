@@ -4,57 +4,58 @@ import BoxMark from "../components/BoxMark";
 import AnonymousMark from "../components/AnonymousMark";
 import ThemeToggle from "../components/ThemeToggle";
 
-/** Large version of the box mark for the hero — anonymous box over proven box. */
-function HeroBoxes() {
+// Two weeks of a pact, for the specimen: f = target met, p = part, x = missed, r = rest, t = today.
+const YOU = "ffpfffrffpffft";
+const THEM = "fpffxffrfffpft";
+
+function MiniStrip({ days, label }: { days: string; label: string }) {
+  const cls: Record<string, string> = { f: "", p: "l2", x: "x", r: "r", t: "t" };
   return (
-    <div className="box-diagram" aria-hidden>
-      <svg width="260" height="290" viewBox="0 0 260 290" fill="none">
-        {/* dashed connectors */}
-        <path
-          d="M40 96 V150 M220 96 V150 M130 120 V176"
-          stroke="var(--rule-strong)"
-          strokeWidth="1.4"
-          strokeDasharray="3 4"
-        />
-        {/* top box — open wireframe (anonymous) */}
-        <path
-          d="M130 14 L242 66 L130 118 L18 66 Z"
-          stroke="var(--text-dim)"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M18 66 V86 L130 138 V118 Z M242 66 V86 L130 138 V118 Z"
-          stroke="var(--text-dim)"
-          strokeWidth="1.4"
-          strokeLinejoin="round"
-          opacity="0.5"
-        />
-        {/* bottom box — solid ink (revealed / proof of effort) */}
-        <path
-          d="M130 150 L242 202 L130 254 L18 202 Z"
-          fill="var(--ink)"
-          stroke="var(--ink)"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M18 202 V226 L130 278 V254 Z"
-          fill="var(--ink-strong)"
-          stroke="var(--ink-strong)"
-          strokeWidth="1.6"
-          strokeLinejoin="round"
-          opacity="0.85"
-        />
-        <path
-          d="M242 202 V226 L130 278 V254 Z"
-          fill="var(--ink)"
-          stroke="var(--ink)"
-          strokeWidth="1.6"
-          strokeLinejoin="round"
-        />
-      </svg>
+    <div className="mini-strip" role="img" aria-label={label}>
+      {days.split("").map((d, i) => (
+        <i key={i} className={cls[d]} />
+      ))}
     </div>
+  );
+}
+
+/** The product itself, drawn with its own parts: what a pact looks like on day 17. */
+function Specimen() {
+  return (
+    <figure className="specimen" style={{ margin: 0 }} aria-label="Example of a Blue-Box pact">
+      <header>
+        <div className="partner-head">
+          <AnonymousMark seed="R7-CEDAR-92" size={36} />
+          <div className="who">
+            <span className="code" style={{ fontSize: "0.95rem" }}>
+              R7-CEDAR-92
+            </span>
+            <span className="muted small">GATE CS 2027 · studies 19:00–23:00</span>
+          </div>
+        </div>
+        <span className="muted small tnum">Day 17 of 30</span>
+      </header>
+      <div className="person">
+        <div className="spread">
+          <strong>You</strong>
+          <span className="status done">Checked in · 2h 40m</span>
+        </div>
+        <MiniStrip days={YOU} label="Your last 14 days: one rest day, no misses" />
+      </div>
+      <div className="person">
+        <div className="spread">
+          <strong>Your partner</strong>
+          <span className="status live">Studying now · 23 min</span>
+        </div>
+        <MiniStrip days={THEM} label="Your partner's last 14 days: one missed day, one rest day" />
+      </div>
+      <footer>
+        <span>
+          They sent you <strong style={{ color: "var(--text)" }}>“Keep going”</strong>
+        </span>
+        <span className="small">8:12 pm</span>
+      </footer>
+    </figure>
   );
 }
 
@@ -68,216 +69,160 @@ export default function LandingPage() {
           <BoxMark />
           Blue-Box
         </span>
-        <div className="row">
+        <div className="end">
           <ThemeToggle />
           {user ? (
-            <Link to="/dashboard" style={{ borderBottom: "none" }}>
-              <button>Go to dashboard</button>
+            <Link to="/dashboard" className="btn">
+              Open Blue-Box
             </Link>
           ) : (
-            <Link to="/login" style={{ borderBottom: "none" }}>
-              <button className="secondary">Log in</button>
+            <Link to="/login" className="btn secondary">
+              Log in
             </Link>
           )}
         </div>
       </nav>
 
-      {/* ── Hero ── */}
       <header className="hero">
         <div>
-          <span className="eyebrow">Anonymous study accountability</span>
           <h1>
             Prove the work.
             <br />
             <span className="ink">Earn the face.</span>
           </h1>
           <p className="lede">
-            Studying is easy to skip when nobody notices. Blue-Box pairs you with one anonymous
-            student preparing for something just as hard — JEE, NEET, UPSC, GATE, placements — and
-            every day you both see whether the other showed up. No photos, no chat, no browsing.
-            Names stay hidden until your pact reaches 30 days and you both choose to reveal.
+            Studying is easy to skip when nobody notices. Blue-Box pairs you with{" "}
+            <strong>one anonymous student</strong> preparing for something just as hard (JEE, NEET,
+            UPSC, GATE, CAT, placements), and every day you both see whether the other showed up. No
+            photos, no chat, no browsing. Names stay hidden until your pact reaches 30 days and you
+            both choose to reveal.
           </p>
           <div className="hero-cta">
             {user ? (
-              <Link to="/dashboard" style={{ borderBottom: "none" }}>
-                <button>Open your ledger</button>
+              <Link to="/dashboard" className="btn lg">
+                Go to today
               </Link>
             ) : (
               <>
-                <Link to="/register" style={{ borderBottom: "none" }}>
-                  <button>Start your first pact</button>
+                <Link to="/register" className="btn lg">
+                  Start your first pact
                 </Link>
-                <Link to="/login" style={{ borderBottom: "none" }}>
-                  <button className="secondary">I already have an account</button>
+                <Link to="/login" className="btn lg ghost">
+                  I have an account
                 </Link>
               </>
             )}
           </div>
-          <div className="count-row">
-            <div className="metric">
-              <div className="n">1</div>
-              <div className="l">partner at a time</div>
-            </div>
-            <div className="metric">
-              <div className="n">0</div>
-              <div className="l">photos, ever</div>
-            </div>
-            <div className="metric">
-              <div className="n">30d</div>
-              <div className="l">to earn a reveal</div>
-            </div>
-          </div>
+          <p className="hero-fine">
+            For students 18 to 30. Every member is verified as a real person.
+          </p>
         </div>
-        <HeroBoxes />
+        <Specimen />
       </header>
 
-      {/* ── How matching actually works ── */}
       <section className="section">
-        <h2 className="section-title">How a pact works</h2>
-        <p className="section-sub">
-          You never browse or pick. You're matched once, then the only thing that moves the
-          relationship forward is showing up.
-        </p>
-        <div className="beforeafter">
-          <div className="ba-col before">
-            <span className="eyebrow">Before you're matched</span>
-            <div className="partner-head" style={{ marginBottom: "0.9rem" }}>
-              <AnonymousMark seed="preview-you" size={44} />
-              <div className="who">
-                <span className="code">You</span>
-                <span className="muted">Anonymous · a study goal · a schedule</span>
-              </div>
-            </div>
-            <p className="muted" style={{ margin: 0 }}>
-              You verify once with a live selfie that stays private, then join a queue with a goal,
-              a study window, and a daily target. Matching weighs timezone, schedule overlap, goal
-              similarity, and reliability — then hands you exactly one person.
+        <div className="section-grid">
+          <div>
+            <h2 className="section-title">How a pact works</h2>
+            <p className="section-sub">
+              You never browse or pick. You're matched once, and the only thing that moves the pact
+              forward is showing up.
             </p>
           </div>
-
-          <div className="arrow" aria-hidden>
-            →
-          </div>
-
-          <div className="ba-col after">
-            <span className="eyebrow">After you're matched</span>
-            <div className="partner-head" style={{ marginBottom: "0.9rem" }}>
-              <AnonymousMark seed="R7-CEDAR-92" size={44} />
-              <div className="who">
-                <span className="code">R7-CEDAR-92</span>
-                <span className="tag good" style={{ marginTop: "0.2rem" }}>
-                  Checked in today
-                </span>
-              </div>
-            </div>
-            <p className="muted" style={{ margin: 0 }}>
-              You see their streak, reliability, and whether they showed up — never their name or
-              face. Send a fixed reaction, keep your own streak, and after enough consistent days
-              you may both choose to reveal.
+          <div>
+            <ol className="steps-lg">
+              <li>
+                <div>
+                  <h3>Verify once and set your bar</h3>
+                  <p>
+                    Take one live selfie that stays private. Choose a study goal, the hours you
+                    usually study and a daily target. That's the standard you're held to.
+                  </p>
+                </div>
+              </li>
+              <li>
+                <div>
+                  <h3>Get matched with one person</h3>
+                  <p>
+                    Matching weighs time zone, schedule overlap, goal and reliability, then gives
+                    you exactly one partner. You see their goal, streak and reliability, never their
+                    name or face.
+                  </p>
+                </div>
+              </li>
+              <li>
+                <div>
+                  <h3>Study, then check in</h3>
+                  <p>
+                    Start a focus session and your partner sees you're studying right now. When the
+                    day's work is done, check in. They see it, with the minutes you put in.
+                  </p>
+                </div>
+              </li>
+              <li>
+                <div>
+                  <h3>Show up for them</h3>
+                  <p>
+                    You see their day the same way. Send one of six fixed reactions like "Keep
+                    going" or "Proud of you". After 30 days, you may both choose to reveal.
+                  </p>
+                </div>
+              </li>
+            </ol>
+            <p className="cost">
+              <strong>Skipping has a cost.</strong> Miss two days in a row and the pact is marked at
+              risk. Miss five and it ends, and your reliability score drops where every future
+              partner will see it.
             </p>
           </div>
         </div>
       </section>
 
-      {/* ── Daily loop ── */}
       <section className="section">
-        <h2 className="section-title">Your daily loop</h2>
-        <p className="section-sub">
-          There's no camera and no screenshots. The proof is a record your partner sees every day,
-          and a reliability score that follows you to every future pact.
-        </p>
-        <ol className="loop">
-          <li className="loop-step">
-            <span className="loop-n">1</span>
-            <h3>Set your bar</h3>
-            <p>
-              When you sign up you choose a daily study target and the hours you usually study.
-              That's the standard you're held to.
-            </p>
-          </li>
-          <li className="loop-step">
-            <span className="loop-n">2</span>
-            <h3>Run a focus session</h3>
-            <p>
-              Start a timer for the block you're about to study. While it runs, your partner can see
-              you're studying right now.
-            </p>
-          </li>
-          <li className="loop-step">
-            <span className="loop-n">3</span>
-            <h3>Check in</h3>
-            <p>
-              When the day's work is done, check in. Your partner sees it, along with how many
-              minutes you studied today.
-            </p>
-          </li>
-          <li className="loop-step">
-            <span className="loop-n">4</span>
-            <h3>Show up for them</h3>
-            <p>
-              You see their day the same way. Send a fixed reaction like "Keep going" or "Proud of
-              you". There's no chat to get lost in.
-            </p>
-          </li>
-        </ol>
-        <p className="loop-note">
-          <strong>Skipping has a cost.</strong> Miss two days in a row and the pact is marked at
-          risk. Miss five and it ends, and your reliability score drops where every future partner
-          will see it.
-        </p>
-      </section>
-
-      {/* ── Manifesto ── */}
-      <section className="section">
-        <h2 className="section-title">What Blue-Box is built on</h2>
-        <p className="section-sub">
-          Four choices that make this a discipline tool instead of a social app.
-        </p>
-        <div className="manifesto">
-          <div className="tenet">
-            <div className="over">
-              Discipline <em>over</em> appearance
-            </div>
-            <p className="gloss">
-              No photos, no bios about looks. The only thing partners see is whether you did the
-              work.
-            </p>
+        <div className="section-grid">
+          <div>
+            <h2 className="section-title">What you won't find</h2>
           </div>
-          <div className="tenet">
-            <div className="over">
-              Consistency <em>over</em> motivation
-            </div>
-            <p className="gloss">
-              Streaks and reliability reward showing up on the flat days, not just the inspired
-              ones.
-            </p>
-          </div>
-          <div className="tenet">
-            <div className="over">
-              Trust <em>over</em> identity
-            </div>
-            <p className="gloss">
-              You stay anonymous until trust is earned. Reveal is mutual, optional, and never
-              automatic.
-            </p>
-          </div>
-          <div className="tenet">
-            <div className="over">
-              Accountability <em>over</em> social media
-            </div>
-            <p className="gloss">
-              No feed, no likes, no followers, no chat. One partner, one pact, one honest record.
+          <div>
+            <ul className="nots">
+              <li>
+                <s>Profile photos</s>
+              </li>
+              <li>
+                <s>Chat</s>
+              </li>
+              <li>
+                <s>A feed</s>
+              </li>
+              <li>
+                <s>Likes</s>
+              </li>
+              <li>
+                <s>Followers</s>
+              </li>
+              <li>
+                <s>Browsing people</s>
+              </li>
+            </ul>
+            <p className="nots-gloss">
+              Blue-Box is a discipline tool, not a social app. Partners see whether you did the work
+              and nothing else. You stay anonymous until trust is earned, and a reveal only happens
+              if you both say yes.
             </p>
           </div>
         </div>
       </section>
 
       <footer className="landing-foot">
-        <p style={{ margin: 0 }}>
-          Blue-Box is not a dating app, a social feed, or a chat app. Every member is 18+ and
-          verified as a real person. No profile photos, real names before reveal, social handles, or
+        <p>
+          Blue-Box is not a dating app, a social feed or a chat app. Every member is 18+ and
+          verified as a real person. No profile photos, real names before reveal, social handles or
           unrestricted messaging.
         </p>
+        <span className="brand" style={{ fontSize: "1rem" }}>
+          <BoxMark size={20} />
+          Blue-Box
+        </span>
       </footer>
     </div>
   );

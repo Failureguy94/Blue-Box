@@ -147,12 +147,12 @@ export type QueueStatus =
   | { status: "MATCHED"; pactId?: string };
 
 export const REACTION_LABELS: Record<ReactionType, string> = {
-  NICE_WORK: "👏 Nice work",
-  KEEP_GOING: "🔥 Keep going",
-  I_STUDIED_TODAY: "📚 I studied today",
-  SEE_YOU_TOMORROW: "🌙 See you tomorrow",
-  YOU_GOT_THIS: "💪 You got this",
-  PROUD_OF_YOU: "⭐ Proud of you"
+  NICE_WORK: "Nice work",
+  KEEP_GOING: "Keep going",
+  I_STUDIED_TODAY: "I studied today",
+  SEE_YOU_TOMORROW: "See you tomorrow",
+  YOU_GOT_THIS: "You got this",
+  PROUD_OF_YOU: "Proud of you"
 };
 
 // ─── Identity verification ───────────────────────────────

@@ -3,6 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { getSocket } from "../lib/socket";
 import type { MyVerification, QueueStatus } from "../lib/types";
+import Icon from "../components/Icon";
+import { clock } from "../lib/format";
 
 const POLL_MS = 10_000;
 
@@ -18,10 +20,44 @@ const FACTORS = [
   "A bonus when your exam dates are within a month of each other"
 ];
 
-function Tick() {
+function Factors() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M4 12.5 L9.5 18 L20 6" />
+    <ul className="factor-list">
+      {FACTORS.map((f) => (
+        <li key={f}>
+          <Icon name="check" size={16} />
+          {f}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Your box, and an empty one waiting to be filled. */
+function WaitingArt() {
+  return (
+    <svg
+      className="waiting-art"
+      width="132"
+      height="64"
+      viewBox="0 0 132 64"
+      fill="none"
+      aria-hidden
+    >
+      <path d="M32 10 58 22 32 34 6 22Z" fill="var(--ink)" />
+      <path d="M6 22v10l26 12V34Z" fill="var(--ink-strong)" />
+      <path d="M58 22v10L32 44V34Z" fill="var(--ink)" />
+      <g
+        className="seek"
+        stroke="var(--line-strong)"
+        strokeWidth="1.6"
+        strokeDasharray="3 3"
+        strokeLinejoin="round"
+      >
+        <path d="M100 10l26 12-26 12-26-12Z" />
+        <path d="M74 22v10l26 12 26-12V22M100 34v10" />
+      </g>
+      <path d="M62 30h8" stroke="var(--line-strong)" strokeWidth="1.6" strokeDasharray="2 3" />
     </svg>
   );
 }
@@ -96,89 +132,63 @@ export default function MatchingPage() {
   if (needsVerification) {
     const pending = verification.status === "PENDING";
     return (
-      <div className="center-page">
-        <div className="card auth-card" style={{ textAlign: "center" }}>
-          <span className="eyebrow">Matching</span>
-          <h2 style={{ marginTop: "0.3rem" }}>
-            {pending ? "Almost there" : "Verify before you're matched"}
-          </h2>
-          <p className="muted">
-            {pending
-              ? "Your selfie is being reviewed. You can join the queue as soon as it's approved."
-              : "Every partner on Blue-Box is a verified real person — including you. It takes one live selfie, which stays private unless you both choose to reveal."}
-          </p>
-          <Link to="/verify" style={{ borderBottom: "none" }}>
-            <button style={{ marginTop: "0.6rem" }}>
-              {pending ? "Check status" : "Verify my identity"}
-            </button>
-          </Link>
-        </div>
+      <div className="narrow" style={{ paddingTop: "4vh" }}>
+        <span className="eyebrow">Matching</span>
+        <h1>{pending ? "Almost there" : "Verify before you're matched"}</h1>
+        <p className="muted">
+          {pending
+            ? "Your selfie is being reviewed, usually within a day. You can join the queue as soon as it's approved."
+            : "Every partner on Blue-Box is a verified real person, including you. It takes one live selfie, which stays private unless you both choose to reveal."}
+        </p>
+        <Link to="/verify" className={pending ? "btn secondary" : "btn lg"}>
+          {pending ? "Check status" : "Verify my identity"}
+        </Link>
       </div>
     );
   }
 
-  return (
-    <div className="center-page">
-      <div className="card auth-card" style={{ textAlign: "center" }}>
-        <span className="eyebrow">Matching</span>
-        <h2 style={{ marginTop: "0.3rem" }}>Find an accountability partner</h2>
+  const since = status?.status === "WAITING" && status.since ? clock(status.since) : null;
 
-        {waiting ? (
-          <>
-            <div className="searching" aria-hidden>
-              <div className="pulse-box" />
-              <div className="dots">
-                <span />
-                <span />
-                <span />
-              </div>
-            </div>
-            <p className="muted">
-              Searching for a compatible partner. You can close this page — we'll pair you the
-              moment someone compatible joins.
-            </p>
-            <ul className="factor-list">
-              {FACTORS.map((f) => (
-                <li key={f}>
-                  <Tick />
-                  {f}
-                </li>
-              ))}
-            </ul>
-            <button
-              className="danger"
-              onClick={leaveQueue}
-              disabled={busy}
-              style={{ marginTop: "1.2rem" }}
-            >
-              Leave queue
-            </button>
-          </>
-        ) : (
-          <>
-            <p className="muted">
-              You'll be paired with one person working toward a similar goal on a similar schedule.
-              No browsing, no choosing — just a pact to show up every day.
-            </p>
-            <ul className="factor-list">
-              {FACTORS.map((f) => (
-                <li key={f}>
-                  <Tick />
-                  {f}
-                </li>
-              ))}
-            </ul>
-            <button onClick={joinQueue} disabled={busy} style={{ marginTop: "1.2rem" }}>
-              {busy ? "Joining…" : "Join the matching queue"}
-            </button>
-          </>
-        )}
-        {error && (
-          <p className="error-text" style={{ marginTop: "0.7rem" }}>
-            {error}
+  return (
+    <div className="narrow" style={{ paddingTop: "4vh" }}>
+      <span className="eyebrow">Matching</span>
+      {waiting ? (
+        <>
+          <h1>Looking for your partner</h1>
+          <WaitingArt />
+          <p>
+            We're waiting for someone compatible to join. You can close this page: the moment you're
+            paired, your pact opens and it shows up on Today.
           </p>
-        )}
-      </div>
+          {since && <p className="muted small">In the queue since {since}.</p>}
+          <button className="secondary" onClick={leaveQueue} disabled={busy}>
+            Leave the queue
+          </button>
+          <details className="plain" style={{ marginTop: "2rem" }}>
+            <summary>What we match on</summary>
+            <Factors />
+          </details>
+        </>
+      ) : (
+        <>
+          <h1>Find an accountability partner</h1>
+          <p className="muted">
+            You'll be paired with one person working toward a similar goal on a similar schedule. No
+            browsing and no choosing, just a pact to show up every day.
+          </p>
+          <button className="lg" onClick={joinQueue} disabled={busy}>
+            {busy ? "Joining…" : "Join the matching queue"}
+          </button>
+          <div className="divider" style={{ margin: "2rem 0 1.25rem" }} />
+          <h2 className="section-label">What we match on</h2>
+          <Factors />
+        </>
+      )}
+      {error && (
+        <p className="error-text" style={{ marginTop: "0.75rem" }}>
+          {error}
+        </p>
+      )}
     </div>
   );
 }

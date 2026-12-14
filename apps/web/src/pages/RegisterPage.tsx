@@ -29,21 +29,25 @@ export default function RegisterPage() {
 
   return (
     <AuthShell>
-      <div className="card auth-card">
-        <h2>Create your account</h2>
-        <p className="muted">
+      <>
+        <h1>Create your account</h1>
+        <p className="lead">
           Your name and email stay private. Partners only ever see your anonymous profile.
         </p>
         <form onSubmit={handleRegister}>
           <label>
-            Display name (private)
+            Your name
             <input
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               required
               minLength={2}
               maxLength={50}
+              autoComplete="name"
             />
+            <span className="field-hint">
+              Private. Your partner sees it only if you both choose to reveal.
+            </span>
           </label>
           <label>
             Email
@@ -56,7 +60,7 @@ export default function RegisterPage() {
             />
           </label>
           <label>
-            Password (8+ characters, with upper- and lowercase letters and a number)
+            Password
             <input
               type="password"
               value={password}
@@ -68,16 +72,19 @@ export default function RegisterPage() {
               title="At least one lowercase letter, one uppercase letter and one number"
               autoComplete="new-password"
             />
+            <span className="field-hint">
+              At least 8 characters, with an uppercase letter, a lowercase letter and a number.
+            </span>
           </label>
           {error && <p className="error-text">{error}</p>}
-          <button type="submit" disabled={busy}>
+          <button type="submit" className="lg" disabled={busy}>
             {busy ? "Creating…" : "Sign up"}
           </button>
         </form>
-        <p className="muted" style={{ marginTop: "1rem" }}>
+        <p className="after">
           Already have an account? <Link to="/login">Log in</Link>
         </p>
-      </div>
+      </>
     </AuthShell>
   );
 }

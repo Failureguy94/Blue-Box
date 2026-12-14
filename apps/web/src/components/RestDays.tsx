@@ -88,20 +88,20 @@ export default function RestDays({ onChange }: { onChange?: () => void }) {
     <div className="card">
       <div className="card-head">
         <h2>Rest days</h2>
-        <span className="muted tnum">
+        <span className="muted small tnum">
           {left} of {info.perMonth} left in {monthName(month)}
         </span>
       </div>
       {restingToday && (
-        <p className="success-text" style={{ marginTop: 0 }}>
-          Today is a rest day. Your streak is safe; studying anyway is fine too.
+        <p className="success-text" style={{ marginBottom: "0.75rem" }}>
+          Today is a rest day. Your streak is safe, and studying anyway is fine too.
         </p>
       )}
-      <p className="muted" style={{ marginTop: 0 }}>
-        Plan a day off by the end of the day before. It won't break your streak or count as a missed
-        day, and your partner will see it.
+      <p className="muted small">
+        Plan a day off by the end of the day before. It won't break your streak or count as missed,
+        and your partner sees it.
       </p>
-      <div className="row">
+      <div className="row" style={{ flexWrap: "nowrap" }}>
         <input
           type="date"
           value={date}
@@ -109,22 +109,23 @@ export default function RestDays({ onChange }: { onChange?: () => void }) {
           max={max}
           onChange={(e) => setDate(e.target.value)}
           aria-label="Rest day date"
-          style={{ width: "auto" }}
+          style={{ minWidth: 0 }}
         />
         <button
           className="secondary"
           onClick={() => void plan()}
           disabled={busy || !date || left === 0}
+          style={{ flex: "none" }}
         >
-          {busy ? "Planning…" : "Plan rest day"}
+          {busy ? "Planning…" : "Plan it"}
         </button>
       </div>
       {futureDays.length > 0 && (
-        <ul className="event-feed" style={{ marginTop: "0.8rem" }}>
+        <ul className="rows" style={{ marginTop: "0.75rem" }}>
           {futureDays.map((d) => (
             <li key={d}>
               <span>{pretty(d)}</span>
-              <button className="ghost" onClick={() => void cancel(d)}>
+              <button className="link" onClick={() => void cancel(d)}>
                 Cancel
               </button>
             </li>

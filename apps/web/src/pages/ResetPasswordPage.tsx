@@ -30,13 +30,13 @@ export default function ResetPasswordPage() {
 
   return (
     <AuthShell>
-      <div className="card auth-card">
-        <h2>Set a new password</h2>
+      <>
+        <h1>Set a new password</h1>
         {done ? (
           <>
             <p className="success-text">Password updated.</p>
-            <Link to="/login">
-              <button>Log in</button>
+            <Link to="/login" className="btn">
+              Log in
             </Link>
           </>
         ) : (
@@ -53,13 +53,13 @@ export default function ResetPasswordPage() {
               />
             </label>
             {error && <p className="error-text">{error}</p>}
-            <button type="submit" disabled={busy || !token}>
+            <button type="submit" className="lg" disabled={busy || !token}>
               {busy ? "Saving…" : "Reset password"}
             </button>
             {!token && <p className="error-text">Missing reset token in the link.</p>}
           </form>
         )}
-      </div>
+      </>
     </AuthShell>
   );
 }
