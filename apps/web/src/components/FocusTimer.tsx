@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { api } from "../lib/api";
 import type { StudySession } from "../lib/types";
+import { STOIC_URL } from "../lib/companion";
 
 function fmt(seconds: number): string {
   const m = Math.floor(Math.abs(seconds) / 60);
@@ -193,6 +194,13 @@ export default function FocusTimer({ onSessionChange }: Props) {
         </button>
       </div>
       {error && <p className="error-text">{error}</p>}
+      <p className="muted small" style={{ margin: "0.6rem 0 0" }}>
+        Phone keeps pulling you away?{" "}
+        <a href={STOIC_URL} target="_blank" rel="noopener">
+          STOIC
+        </a>{" "}
+        can block apps while you focus. Free on Android.
+      </p>
     </div>
   );
 }

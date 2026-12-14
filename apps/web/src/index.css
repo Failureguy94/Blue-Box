@@ -2117,6 +2117,17 @@ details.plain[open] > summary {
   margin-top: 1.25rem;
 }
 
+.companion-lede {
+  font-size: 1.0625rem;
+  color: var(--text-2);
+  max-width: 38rem;
+  margin-bottom: 1.25rem;
+}
+
+.companion-lede strong {
+  color: var(--text);
+}
+
 .landing-foot {
   margin-top: 1rem;
   padding-top: 1.5rem;

@@ -3,6 +3,8 @@ import { useAuth } from "../context/AuthContext";
 import BoxMark from "../components/BoxMark";
 import AnonymousMark from "../components/AnonymousMark";
 import ThemeToggle from "../components/ThemeToggle";
+import Icon from "../components/Icon";
+import { STOIC_URL } from "../lib/companion";
 
 // Two weeks of a pact, for the specimen: f = target met, p = part, x = missed, r = rest, t = today.
 const YOU = "ffpfffrffpffft";
@@ -209,6 +211,26 @@ export default function LandingPage() {
               and nothing else. You stay anonymous until trust is earned, and a reveal only happens
               if you both say yes.
             </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="section-grid">
+          <div>
+            <span className="eyebrow">From the same maker</span>
+            <h2 className="section-title">For the phone in your hand</h2>
+          </div>
+          <div>
+            <p className="companion-lede">
+              Blue-Box keeps you showing up for someone. <strong>STOIC</strong> deals with what
+              pulls you away: a free Android app that puts pauses and daily limits on distracting
+              apps, keeps them closed at bedtime, and can block apps or switch the internet off
+              while you focus. Everything stays on your phone.
+            </p>
+            <a className="btn secondary" href={STOIC_URL} target="_blank" rel="noopener">
+              Get STOIC for Android <Icon name="arrow" size={16} />
+            </a>
           </div>
         </div>
       </section>
